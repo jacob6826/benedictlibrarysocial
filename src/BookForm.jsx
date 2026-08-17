@@ -408,7 +408,7 @@ export default function BookForm() {
   return (
     <Shell>
       <div className="pageView">
-        <button type="button" className="backLink" onClick={() => navigate(-1)} style={{ border: 'none', background: 'none', padding: 0, cursor: 'pointer', font: 'inherit', color: 'var(--blue)' }}>← Cancel</button>
+        <button type="button" onClick={() => navigate(-1)} style={{ border: 'none', background: 'none', padding: 0, cursor: 'pointer', font: 'inherit', color: 'var(--blue)', marginBottom: '8px', display: 'inline-block' }}>← Cancel</button>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', width: '100%' }}>
           <h2 className="pageTitle" style={{ margin: 0 }}>{id ? 'Edit Book' : 'Catalog New Book'}</h2>
           {!id && (
@@ -657,8 +657,8 @@ export default function BookForm() {
             </div>
           </div>
 
-          <div style={{ display: 'flex', gap: '15px', justifyContent: 'flex-end' }}>
-            {id && <button type="button" onClick={handleDelete} className="backLink" style={{ background: '#a05252' }}>Delete Book</button>}
+          <div style={{ display: 'flex', gap: '15px', justifyContent: 'flex-end', alignItems: 'center' }}>
+            {id && <button type="button" onClick={handleDelete} className="dangerBtn">Delete Book</button>}
             <button type="submit" className="primaryBtn">Save Book</button>
           </div>
         </form>

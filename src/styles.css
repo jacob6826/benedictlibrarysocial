@@ -579,3 +579,20 @@ button.backLink {
   }
 }
 
+.dangerBtn {
+  background: #a05252;
+  color: #ffffff;
+  border: none;
+  border-radius: 999px;
+  padding: 10px 16px;
+  font-weight: 700;
+  display: inline-block;
+  cursor: pointer;
+  transition: background-color 0.2s ease, box-shadow 0.2s ease;
+}
+.dangerBtn:hover {
+  background: #853e3e;
+  box-shadow: 0 4px 12px rgba(160, 82, 82, 0.3);
+}
+
+
