@@ -3,9 +3,35 @@ import { BrowserRouter, Routes, Route, Link, useParams, useNavigate, useLocation
 import './styles.css'
 
 // Apply dark-mode theme immediately upon load to prevent bright-screen flashing
-if (localStorage.getItem('theme') === 'dark') {
-  document.body.classList.add('dark-mode');
+try {
+  if (typeof localStorage !== 'undefined' && localStorage.getItem('theme') === 'dark') {
+    document.body.classList.add('dark-mode');
+  }
+} catch (e) {}
+
+export function formatDate(dateVal, options) {
+  if (!dateVal) return '';
+  try {
+    let d;
+    if (typeof dateVal === 'string') {
+      const trimmed = dateVal.trim();
+      if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+        d = new Date(trimmed + 'T00:00:00Z');
+      } else {
+        d = new Date(trimmed);
+      }
+    } else if (dateVal && typeof dateVal.toDate === 'function') {
+      d = dateVal.toDate();
+    } else {
+      d = new Date(dateVal);
+    }
+    if (isNaN(d.getTime())) return String(dateVal);
+    return d.toLocaleDateString('en-US', options || { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+  } catch (e) {
+    return String(dateVal || '');
+  }
 }
+
 
 import { auth, db } from './firebase'
 import { onAuthStateChanged, signInWithEmailAndPassword, signOut, createUserWithEmailAndPassword } from 'firebase/auth'
@@ -57,15 +83,17 @@ export function Header() {
   }, [currentUser]);
   
   const toggleTheme = () => {
-    if (document.body.classList.contains('dark-mode')) {
-      document.body.classList.remove('dark-mode');
-      localStorage.setItem('theme', 'light');
-      setIsDark(false);
-    } else {
-      document.body.classList.add('dark-mode');
-      localStorage.setItem('theme', 'dark');
-      setIsDark(true);
-    }
+    try {
+      if (document.body.classList.contains('dark-mode')) {
+        document.body.classList.remove('dark-mode');
+        if (typeof localStorage !== 'undefined') localStorage.setItem('theme', 'light');
+        setIsDark(false);
+      } else {
+        document.body.classList.add('dark-mode');
+        if (typeof localStorage !== 'undefined') localStorage.setItem('theme', 'dark');
+        setIsDark(true);
+      }
+    } catch (e) {}
   };
 
   const handleLogout = () => { if (auth.currentUser) signOut(auth); };
@@ -477,7 +505,7 @@ function Home() {
         <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
           {recentSessions.map((s, idx) => (
             <div key={idx} className="reflectionText" style={{ fontSize: '12px', fontStyle: 'italic', lineHeight: '1.4' }}>
-              <strong>p. {s.page}</strong> ({new Date(s.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })}): "{s.notes}"
+              <strong>p. {s.page}</strong> ({formatDate(s.date, { month: 'short', day: 'numeric', timeZone: 'UTC' })}): "{s.notes}"
             </div>
           ))}
         </div>
@@ -564,7 +592,7 @@ function Home() {
             <div className="year" style={{ marginBottom: '6px' }}>{year}</div>
             {books.map(b => (
               <div key={b.id} className="entry" style={{ marginBottom: '8px' }}>
-                Finished {b.title} &middot; {new Date(b.finishedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })}
+                Finished {b.title} &middot; {formatDate(b.finishedAt, { month: 'short', day: 'numeric', timeZone: 'UTC' })}
               </div>
             ))}
           </div>
@@ -572,7 +600,7 @@ function Home() {
       )}
     </Link>
   </section>
-  <section className="bottomGrid"><Link to="/circulation" className="panel linkCard"><h3>The Circulation Desk</h3>{stacks.filter(b => b.status === 'On Loan').length === 0 ? <p className="pageSubtitle">No books currently on loan.</p> : stacks.filter(b => b.status === 'On Loan').map(b => <div key={b.id || b.title} className="bookCard"><BookCover label="On Loan" coverUrl={b.coverUrl} small /><div><h4>{b.title}</h4><p>{b.author}</p><div className="tags"><span className="tag-loan">On Loan to {b.borrower}</span>{b.dueAt && <span>Due {new Date(b.dueAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })}</span>}</div></div></div>)}</Link><Link to="/departures" className="panel linkCard"><h3>The Ledger of Departures</h3>{recentDepartures.length === 0 && <p className="pageSubtitle">No departed books.</p>}{recentDepartures.map(d => <div key={d.title} className="bookCard"><BookCover label={d.status} coverUrl={d.coverUrl} small muted /><div><h4>{d.title}</h4><p>{d.status}</p><div className="tags"><span>Archived</span></div></div></div>)}</Link></section>
+  <section className="bottomGrid"><Link to="/circulation" className="panel linkCard"><h3>The Circulation Desk</h3>{stacks.filter(b => b.status === 'On Loan').length === 0 ? <p className="pageSubtitle">No books currently on loan.</p> : stacks.filter(b => b.status === 'On Loan').map(b => <div key={b.id || b.title} className="bookCard"><BookCover label="On Loan" coverUrl={b.coverUrl} small /><div><h4>{b.title}</h4><p>{b.author}</p><div className="tags"><span className="tag-loan">On Loan to {b.borrower}</span>{b.dueAt && <span>Due {formatDate(b.dueAt, { month: 'short', day: 'numeric', timeZone: 'UTC' })}</span>}</div></div></div>)}</Link><Link to="/departures" className="panel linkCard"><h3>The Ledger of Departures</h3>{recentDepartures.length === 0 && <p className="pageSubtitle">No departed books.</p>}{recentDepartures.map(d => <div key={d.title} className="bookCard"><BookCover label={d.status} coverUrl={d.coverUrl} small muted /><div><h4>{d.title}</h4><p>{d.status}</p><div className="tags"><span>Archived</span></div></div></div>)}</Link></section>
   <footer className="footerLinks" style={{ marginTop: '32px', padding: '16px 0', borderTop: '1px dashed var(--line)', width: '100%', textAlign: 'center', fontSize: '11px', color: 'var(--muted)', fontFamily: 'Inter, sans-serif' }}>
     © {new Date().getFullYear()} Benedict Library Scriptorium
   </footer>
@@ -600,7 +628,7 @@ function BookCard({ item }) {
     );
   }
 
-  return <Link to={`/book/${item.id}`} state={{ from: location.pathname }} className="detailCard"><div className="detailCover"><BookCover label={item.title} coverUrl={item.coverUrl} small /></div><div className="detailMeta"><h4 style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>{item.title} {starsString}</h4><div className="author">{item.author}</div><div className="tags">{item.status === 'On Loan' && item.borrower && <span className="tag-loan">On Loan to {item.borrower}{item.dueAt ? ` (Due ${new Date(item.dueAt).toLocaleDateString('en-US', { timeZone: 'UTC' })})` : ' (No due date)'}</span>}{item.status === 'Wishlist' && <span className="tag-wishlist">Wishlist {item.price ? ` (${item.price})` : ''}</span>}{item.series && <span className="tag-series">{item.series}{item.seriesNumber ? ` #${item.seriesNumber}` : ''}</span>}{(item.tags||[]).map(t => <span key={t}>{t}</span>)}</div>{cardProgress}</div></Link> }
+  return <Link to={`/book/${item.id}`} state={{ from: location.pathname }} className="detailCard"><div className="detailCover"><BookCover label={item.title} coverUrl={item.coverUrl} small /></div><div className="detailMeta"><h4 style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>{item.title} {starsString}</h4><div className="author">{item.author}</div><div className="tags">{item.status === 'On Loan' && item.borrower && <span className="tag-loan">On Loan to {item.borrower}{item.dueAt ? ` (Due ${formatDate(item.dueAt, { timeZone: 'UTC' })})` : ' (No due date)'}</span>}{item.status === 'Wishlist' && <span className="tag-wishlist">Wishlist {item.price ? ` (${item.price})` : ''}</span>}{item.series && <span className="tag-series">{item.series}{item.seriesNumber ? ` #${item.seriesNumber}` : ''}</span>}{(item.tags||[]).map(t => <span key={t}>{t}</span>)}</div>{cardProgress}</div></Link> }
 function InventoryPage({ title, subtitle, items, renderHero }) { const navigate = useNavigate(); const [query, setQuery] = React.useState(''); const filtered = items.filter(i => `${i.title} ${i.author} ${i.status} ${i.type} ${(i.tags||[]).join(' ')}`.toLowerCase().includes(query.toLowerCase())); return <Shell><div className="pageView"><button type="button" className="backLink" onClick={() => navigate(-1)} style={{ border: 'none', background: 'none', padding: 0, cursor: 'pointer', font: 'inherit', color: 'var(--blue)' }}>← Back</button><h2 className="pageTitle">{title}</h2><p className="pageSubtitle">{subtitle}</p>{renderHero ? renderHero(query, setQuery) : null}<div className="searchBar"><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search titles, authors, tags..." /></div><div className="detailList">{filtered.map(item => <BookCard key={item.id} item={item} />)}</div></div></Shell> }
 function StacksPage() { const { stacks } = useLibrary(); return <InventoryPage title="The Stacks" subtitle="Physical holdings with locations, tags, and ownership details." items={stacks} renderHero={(query, setQuery) => <div className="inventoryHero"><div className="inventoryStat" onClick={()=>setQuery('')} style={{cursor:'pointer',borderColor:query===''?'var(--blue)':''} }><div className="statLabel">Physical Volumes</div><div className="statValue">{stacks.length}</div></div><div className="inventoryStat" onClick={()=>setQuery('On Loan')} style={{cursor:'pointer',borderColor:query==='On Loan'?'var(--blue)':''} }><div className="statLabel">On Loan</div><div className="statValue">{stacks.filter(b=>b.status === 'On Loan').length}</div></div><div className="inventoryStat" onClick={()=>setQuery('Signed')} style={{cursor:'pointer',borderColor:query==='Signed'?'var(--blue)':''} }><div className="statLabel">Signed</div><div className="statValue">{stacks.filter(b=>(b.tags||[]).includes('Signed')).length}</div></div></div>} /> }
 function ArchivesPage() { const { archives } = useLibrary(); return <InventoryPage title="The Archives" subtitle="Digital holdings and future local-file support." items={archives} renderHero={(query, setQuery) => <div className="inventoryHero"><div className="inventoryStat" onClick={()=>setQuery('')} style={{cursor:'pointer',borderColor:query===''?'var(--blue)':''} }><div className="statLabel">Digital Volumes</div><div className="statValue">{archives.length}</div></div><div className="inventoryStat" onClick={()=>setQuery('Audiobook')} style={{cursor:'pointer',borderColor:query==='Audiobook'?'var(--blue)':''} }><div className="statLabel">Audiobooks</div><div className="statValue">{archives.filter(b=>b.type === 'Audiobook').length}</div></div><div className="inventoryStat" onClick={()=>setQuery('Ebook')} style={{cursor:'pointer',borderColor:query==='Ebook'?'var(--blue)':''} }><div className="statLabel">Ebooks</div><div className="statValue">{archives.filter(b=>b.type === 'Ebook').length}</div></div></div>} /> }
@@ -845,7 +873,7 @@ function AnnalsPage() {
                     {books.map(b => (
                       <Link to={`/book/${b.id}`} state={{ from: '/annals' }} key={b.id} style={{ display: 'block', textDecoration: 'none', color: 'inherit' }}>
                         <div className="entry" style={{borderLeft: "2px solid var(--line)", paddingLeft: "10px", marginLeft: "4px", marginBottom: "8px", cursor: 'pointer', transition: 'color 0.2s' }}>
-                          Finished <strong>{b.title}</strong> &middot; {new Date(b.finishedAt).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })}
+                          Finished <strong>{b.title}</strong> &middot; {formatDate(b.finishedAt, { month: "short", day: "numeric", timeZone: "UTC" })}
                         </div>
                       </Link>
                     ))}
@@ -1903,7 +1931,7 @@ function ChallengePage() {
                       </h4>
                       <p style={{ margin: 0, color: 'var(--muted)' }}>by {b.author}</p>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '10px', color: 'var(--muted)', marginTop: '8px' }}>
-                        <span>Completed: {new Date(b.finishedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })}</span>
+                        <span>Completed: {formatDate(b.finishedAt, { month: 'short', day: 'numeric', timeZone: 'UTC' })}</span>
                         <span>{b.totalPages ? `${b.totalPages} pages` : 'No page count'}</span>
                       </div>
                     </div>
@@ -2658,7 +2686,7 @@ export function FriendProfilePage() {
                             <h4 style={{ margin: '0 0 2px 0' }}>{b.title}</h4>
                             <p style={{ margin: 0, color: 'var(--muted)' }}>by {b.author}</p>
                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '10px', color: 'var(--muted)', marginTop: 'auto', paddingTop: '8px' }}>
-                              <span>Completed: {new Date(b.finishedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })}</span>
+                              <span>Completed: {formatDate(b.finishedAt, { month: 'short', day: 'numeric', timeZone: 'UTC' })}</span>
                               <span>{b.totalPages ? `${b.totalPages} pages` : ''}</span>
                             </div>
                             <div style={{ display: 'flex', gap: '6px', marginTop: '10px' }}>
