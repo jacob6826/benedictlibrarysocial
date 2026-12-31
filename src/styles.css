@@ -24,6 +24,7 @@
   --on-blue: #ffffff;
   --focus: #2f3d5a;
   --chart-ebook: #6d7e9e;
+  --chart-audio: var(--gold);
   --tint-blue: #e8ebf2;
   --tint-blue-line: #c1c9dd;
   --tint-blue-ink: #4a5d85;
@@ -820,7 +821,7 @@ body.dark-mode {
   --bg: #141619;
   --ink: #e2e4e9;
   --muted: #8a92a3;
-  --blue: #8ea6d2; /* High-readability brand navy in dark mode */
+  --blue: #d2a789; /* Warm copper accent in dark mode */
   --line: #2d3139;
   --cream: #1b1e22;
   background: linear-gradient(180deg, #101214 0%, #141619 100%) !important;
@@ -848,7 +849,7 @@ body.dark-mode .plaque p {
   color: #e2e4e9 !important;
 }
 body.dark-mode .plaque h3 {
-  color: #8ea6d2 !important;
+  color: #d2a789 !important;
 }
 body.dark-mode .bookCard {
   background: #181b1f !important;
@@ -857,7 +858,7 @@ body.dark-mode .bookCard {
 body.dark-mode .tags span {
   background: #1a1e24 !important;
   border-color: #2b3342 !important;
-  color: #8ea6d2 !important;
+  color: #d2a789 !important;
 }
 body.dark-mode .primaryBtn,
 body.dark-mode a.backLink {
@@ -866,11 +867,11 @@ body.dark-mode a.backLink {
 }
 body.dark-mode .primaryBtn:hover,
 body.dark-mode a.backLink:hover {
-  background: #6a82b3 !important;
-  box-shadow: 0 0 12px rgba(91, 115, 166, 0.3) !important;
+  background: #e0bb9f !important;
+  box-shadow: 0 0 12px rgba(190, 140, 110, 0.3) !important;
 }
 body.dark-mode .backLink {
-  color: #8ea6d2 !important;
+  color: #d2a789 !important;
 }
 body.dark-mode input, 
 body.dark-mode textarea, 
@@ -883,20 +884,20 @@ body.dark-mode input:focus,
 body.dark-mode textarea:focus, 
 body.dark-mode select:focus {
   border-color: var(--blue) !important;
-  box-shadow: 0 0 0 3px rgba(91, 115, 166, 0.2) !important;
+  box-shadow: 0 0 0 3px rgba(190, 140, 110, 0.2) !important;
 }
 body.dark-mode .titleRow h1 {
-  color: #8ea6d2 !important;
-  background: linear-gradient(135deg, #b8ceff 0%, #5b73a2 50%, #b8ceff 100%) !important;
+  color: #d2a789 !important;
+  background: linear-gradient(135deg, #f0d6c2 0%, #b98466 50%, #f0d6c2 100%) !important;
   -webkit-background-clip: text !important;
   -webkit-text-fill-color: transparent !important;
-  text-shadow: 0px 2px 10px rgba(91, 115, 166, 0.25) !important;
+  text-shadow: 0px 2px 10px rgba(190, 140, 110, 0.25) !important;
   padding-bottom: 8px !important;
   margin-bottom: -8px !important;
 }
 
 body.dark-mode .studyKicker {
-  color: #8ea6d2 !important;
+  color: #d2a789 !important;
 }
 
 body.dark-mode .footerLinks {
@@ -908,15 +909,15 @@ body.dark-mode .footerLinks a {
 }
 
 body.dark-mode .footerLinks a:hover {
-  color: #8ea6d2 !important;
+  color: #d2a789 !important;
 }
 
 body.dark-mode .count {
-  color: #8ea6d2 !important;
+  color: #d2a789 !important;
 }
 
 body.dark-mode .kicker {
-  color: #8ea6d2 !important;
+  color: #d2a789 !important;
 }
 
 body.dark-mode .hero h2 {
@@ -940,14 +941,14 @@ body.dark-mode .progressBarBg {
   border-color: #2d3139 !important;
 }
 body.dark-mode .progressBarFill {
-  background: linear-gradient(90deg, #5b73a2, #8ea6d2) !important;
+  background: linear-gradient(90deg, #b98466, #d2a789) !important;
 }
 
 body.dark-mode .deskReflections {
   border-top-color: #2d3139 !important;
 }
 body.dark-mode .reflectionTitle {
-  color: #8ea6d2 !important;
+  color: #d2a789 !important;
 }
 body.dark-mode .reflectionText {
   color: #a69586 !important;
@@ -1276,22 +1277,23 @@ body {
    ========================================================================== */
 
 body.dark-mode {
-  --title: #a9bde3;
+  --title: #e3c3ab;
   --surface: #1b1e23;
   --surface-raised: #20242a;
   --chip: #1a1e24;
   --chip-line: #2b3342;
-  --chip-ink: #8ea6d2;
+  --chip-ink: #d2a789;
   --line-strong: #3b4456;
   --gold-ink: #c9b48f;
   --danger-ink: #e59c9c;
   --success-ink: #86c58e;
   --on-blue: #10141b;
-  --focus: #b8ceff;
+  --focus: #f0d6c2;
   --chart-ebook: #7f93b8;
-  --tint-blue: #1f2633;
-  --tint-blue-line: #36425a;
-  --tint-blue-ink: #a9bde3;
+  --chart-audio: #93ad96;
+  --tint-blue: #29231f;
+  --tint-blue-line: #4d3f36;
+  --tint-blue-ink: #e3c3ab;
   --shadow-card: 0 8px 20px rgba(0, 0, 0, .4);
 }
 

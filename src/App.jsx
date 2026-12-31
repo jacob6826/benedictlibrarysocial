@@ -1486,7 +1486,7 @@ function InsightsPage() {
                           {/* Audiobook Bar Group */}
                           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end', height: '100%' }}>
                             {data.Audiobook > 0 && <span style={{ fontSize: '13px', color: 'var(--muted)', marginBottom: '2px' }}>{data.Audiobook}</span>}
-                            <div style={{ width: '10px', height: `${(data.Audiobook / maxFormatCount) * 100}%`, background: 'var(--gold)', borderRadius: '2px 2px 0 0', minHeight: data.Audiobook > 0 ? '2px' : '0' }} title={`${data.Audiobook} audiobook finished`} />
+                            <div style={{ width: '10px', height: `${(data.Audiobook / maxFormatCount) * 100}%`, background: 'var(--chart-audio)', borderRadius: '2px 2px 0 0', minHeight: data.Audiobook > 0 ? '2px' : '0' }} title={`${data.Audiobook} audiobook finished`} />
                           </div>
                         </div>
                         <span style={{ fontSize: '13px', color: 'var(--muted)', marginTop: '8px', whiteSpace: 'nowrap' }}>{year}</span>
@@ -1505,7 +1505,7 @@ function InsightsPage() {
                     <span>Ebook</span>
                   </div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <div style={{ width: '12px', height: '12px', background: 'var(--gold)', borderRadius: '3px' }} />
+                    <div style={{ width: '12px', height: '12px', background: 'var(--chart-audio)', borderRadius: '3px' }} />
                     <span>Audiobook</span>
                   </div>
                 </div>
