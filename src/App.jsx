@@ -21,11 +21,11 @@ import { auth, db } from './firebase'
 import { onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword } from 'firebase/auth'
 import { collection, onSnapshot, query, writeBatch, doc, updateDoc, setDoc, where, getDoc, deleteDoc, addDoc } from 'firebase/firestore'
 import BookForm from './BookForm'
-import { Header, Shell } from './Header'
+import { BooksSwitch, Shell } from './Header'
 import { formatDate, todayISO, toDate, yearOf, dateValue } from './dates'
 import { BookCover, Stars, UIHost, notify, confirmDialog, plural, pressable, ChevronUpIcon, ChevronDownIcon } from './ui'
 
-export { Header, formatDate }
+export { formatDate }
 
 const BookContext = React.createContext({ stacks:[], archives:[], departures:[], queue:[], recent:[], allBooks:[], challengeGoal: 20, challengeGoalLoading: true });
 export function useLibrary() { return React.useContext(BookContext); }
@@ -482,7 +482,7 @@ function BookCard({ item }) {
  * `stats` are the tiles above the list: one with a `test` function is a filter button,
  * one without is a plain figure.
  */
-function InventoryPage({ title, subtitle, items, stats = [], noun = 'volume', emptyText }) {
+function InventoryPage({ title, subtitle, items, stats = [], noun = 'volume', emptyText, booksSwitch = false }) {
   const [view, setView] = useListState(title, { query: '', filter: 'all', sort: 'title' });
   const activeStat = stats.find(s => s.id === view.filter && s.test);
   const q = view.query.trim().toLowerCase();
@@ -497,7 +497,10 @@ function InventoryPage({ title, subtitle, items, stats = [], noun = 'volume', em
   return (
     <Shell>
       <div className="pageView">
-        <h2 className="pageTitle">{title}</h2>
+        <div className="pageHeaderRow">
+          <h2 className="pageTitle">{title}</h2>
+          {booksSwitch && <BooksSwitch />}
+        </div>
         <p className="pageSubtitle">{subtitle}</p>
 
         {stats.length > 0 && (
@@ -546,7 +549,8 @@ function StacksPage() {
       title="The Stacks"
       subtitle="Physical holdings with locations, tags, and ownership details."
       items={stacks}
-      emptyText="No physical books yet. Add one from the menu."
+      booksSwitch
+      emptyText="No physical books yet. Use Add a Book to shelve the first one."
       stats={[
         { id: 'all', label: 'Physical Volumes' },
         { id: 'loan', label: 'On Loan', test: b => b.status === 'On Loan' },
@@ -563,7 +567,8 @@ function ArchivesPage() {
       title="The Archives"
       subtitle="Ebooks and audiobooks in the collection."
       items={archives}
-      emptyText="No ebooks or audiobooks yet. Add one from the menu."
+      booksSwitch
+      emptyText="No ebooks or audiobooks yet. Use Add a Book to file the first one."
       stats={[
         { id: 'all', label: 'Digital Volumes' },
         { id: 'audio', label: 'Audiobooks', test: b => b.type === 'Audiobook' },
@@ -865,7 +870,7 @@ function CatalogPage() {
       <div className="pageView">
         <div className="pageHeaderRow">
           <h2 className="pageTitle">The Catalog</h2>
-          <Link to="/add-book" className="btn btnPrimary">Add a Book</Link>
+          <BooksSwitch />
         </div>
         <p className="pageSubtitle">Every book on record, including the wishlist and departures.</p>
         <div className="listToolbar">
