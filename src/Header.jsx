@@ -124,6 +124,31 @@ function useNavPlace() {
   return here;
 }
 
+/* True on phones and small tablets, where the rooms sit in a bar along the bottom. Matches the 820px rule in styles.css. */
+const NARROW = '(max-width: 820px)';
+function useNarrow() {
+  const [narrow, setNarrow] = React.useState(() => window.matchMedia(NARROW).matches);
+  React.useEffect(() => {
+    const mq = window.matchMedia(NARROW);
+    const onChange = () => setNarrow(mq.matches);
+    onChange();
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+  return narrow;
+}
+
+function useTheme() {
+  const [isDark, setIsDark] = React.useState(document.body.classList.contains('dark-mode'));
+  const toggleTheme = () => {
+    const next = !document.body.classList.contains('dark-mode');
+    document.body.classList.toggle('dark-mode', next);
+    try { localStorage.setItem('theme', next ? 'dark' : 'light'); } catch (e) { /* private browsing */ }
+    setIsDark(next);
+  };
+  return [isDark, toggleTheme];
+}
+
 function Crest() {
   return (
     <svg viewBox="0 15 100 43" fill="none" className="headerCrest" aria-hidden="true" focusable="false">
@@ -244,7 +269,7 @@ export function BooksSwitch() {
 /* Appearance and account, tucked behind one button. */
 function SettingsMenu() {
   const [open, setOpen] = React.useState(false);
-  const [isDark, setIsDark] = React.useState(document.body.classList.contains('dark-mode'));
+  const [isDark, toggleTheme] = useTheme();
   const wrapRef = React.useRef(null);
   const buttonRef = React.useRef(null);
 
@@ -263,13 +288,6 @@ function SettingsMenu() {
       document.removeEventListener('keydown', onKey);
     };
   }, [open]);
-
-  const toggleTheme = () => {
-    const next = !document.body.classList.contains('dark-mode');
-    document.body.classList.toggle('dark-mode', next);
-    try { localStorage.setItem('theme', next ? 'dark' : 'light'); } catch (e) { /* private browsing */ }
-    setIsDark(next);
-  };
 
   const email = auth.currentUser?.email;
   return (
@@ -300,6 +318,37 @@ function SettingsMenu() {
   );
 }
 
+/* On phones the header is only the masthead, so appearance and account sit at the foot of the Desk. */
+export function DeskSettings() {
+  const narrow = useNarrow();
+  const [isDark, toggleTheme] = useTheme();
+  const email = auth.currentUser?.email;
+  if (!narrow || !auth.currentUser) return null;
+  return (
+    <section className="deskSettings" aria-label="Settings">
+      {email && <p className="deskSettingsWho">Signed in as <strong>{email}</strong></p>}
+      <div className="deskSettingsActions">
+        <button type="button" className="btn btnQuiet btnSmall" onClick={toggleTheme} aria-pressed={isDark}>
+          {isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+        </button>
+        <button type="button" className="btn btnQuiet btnSmall" onClick={() => signOut(auth)}>Log out</button>
+      </div>
+    </section>
+  );
+}
+
+/* On phones, Add a Book lives in the Library beside the page title. Wide screens keep it in the header. */
+export function AddBookLink() {
+  const narrow = useNarrow();
+  if (!narrow) return null;
+  return (
+    <Link to="/add-book" className="btn btnPrimary btnSmall addBookInline">
+      <PlusIcon />
+      Add a Book
+    </Link>
+  );
+}
+
 function HeaderActions({ showAdd }) {
   return (
     <div className="headerActions">
@@ -314,19 +363,14 @@ function HeaderActions({ showAdd }) {
   );
 }
 
-function Header({ here, pendingCount }) {
+/* Rooms and their tabs are places you switch between; only pages opened from them need a way back. */
+function BackButton({ here }) {
   const location = useLocation();
   const navigate = useNavigate();
 
-  const signedIn = Boolean(auth.currentUser);
-  const isHome = location.pathname === '/' || !signedIn;
-  const isForm = here.kind === 'form';
-  // Rooms and their tabs are places you switch between; only pages opened from them need a way back.
-  const showBack = here.kind === 'detail' || here.kind === 'form';
-
   let backText = 'Back';
   let backDestination = '';
-  if (isForm) {
+  if (here.kind === 'form') {
     backText = 'Cancel';
   } else if (location.pathname.startsWith('/book/')) {
     const fromPath = location.state?.from || '';
@@ -341,7 +385,22 @@ function Header({ here, pendingCount }) {
     else navigate('/');
   };
 
-  if (isHome) {
+  return (
+    <button type="button" className="headerBackLink" onClick={goBack}>
+      <BackIcon />
+      <span>{backText}{backDestination && <span className="backDestination"> to {backDestination}</span>}</span>
+    </button>
+  );
+}
+
+function Header({ here, pendingCount, narrow }) {
+  const location = useLocation();
+  const signedIn = Boolean(auth.currentUser);
+  const isHome = location.pathname === '/' || !signedIn;
+  const showBack = here.kind === 'detail' || here.kind === 'form';
+
+  // Phones show the same masthead on every page: the rooms are in the bar at the bottom.
+  if (isHome || narrow) {
     return (
       <header className="siteHeader isHome">
         <div className="titleRow">
@@ -350,7 +409,7 @@ function Header({ here, pendingCount }) {
           <Crest />
         </div>
         <div className="studyKicker">Private Library</div>
-        {signedIn && (
+        {signedIn && !narrow && (
           <div className="homeBar">
             <RoomNav here={here} pendingCount={pendingCount} className="roomNav" />
             <HeaderActions showAdd />
@@ -364,12 +423,7 @@ function Header({ here, pendingCount }) {
     <header className="siteHeader isCompact">
       <div className="compactBar">
         <div className="compactBarStart">
-          {showBack && (
-            <button type="button" className="headerBackLink" onClick={goBack}>
-              <BackIcon />
-              <span>{backText}{backDestination && <span className="backDestination"> to {backDestination}</span>}</span>
-            </button>
-          )}
+          {showBack && <BackButton here={here} />}
           <Link to="/" className={`compactTitle${showBack ? ' besideBack' : ''}`} aria-label="Benedict Library, home">
             <Crest />
             <span>Benedict Library</span>
@@ -377,7 +431,7 @@ function Header({ here, pendingCount }) {
           </Link>
         </div>
         <RoomNav here={here} pendingCount={pendingCount} className="roomNav" />
-        <HeaderActions showAdd={!isForm} />
+        <HeaderActions showAdd={here.kind !== 'form'} />
       </div>
     </header>
   );
@@ -386,14 +440,17 @@ function Header({ here, pendingCount }) {
 export function Shell({ children }) {
   const here = useNavPlace();
   const pendingCount = usePendingRequests();
+  const narrow = useNarrow();
   const signedIn = Boolean(auth.currentUser);
   // A form is one focused task with its own Save bar, so the room bar steps aside there.
   const showRoomBar = signedIn && here.kind !== 'form';
+  const showBackRow = signedIn && narrow && (here.kind === 'detail' || here.kind === 'form');
   return (
     <div className={`page${showRoomBar ? ' hasRoomBar' : ''}`}>
       <a href="#main" className="skipLink">Skip to content</a>
-      <Header here={here} pendingCount={pendingCount} />
+      <Header here={here} pendingCount={pendingCount} narrow={narrow} />
       {signedIn && <RoomTabs here={here} pendingCount={pendingCount} />}
+      {showBackRow && <div className="backRow"><BackButton here={here} /></div>}
       <main id="main">{children}</main>
       {showRoomBar && <RoomNav here={here} pendingCount={pendingCount} className="roomBar" />}
     </div>

@@ -3517,42 +3517,76 @@ body:has(.formActionsBar) .toastStack {
   }
 }
 
-/* Phones and small tablets: rooms move to a bar along the bottom */
+/* Phones and small tablets: rooms move to a bar along the bottom.
+   The header there is the masthead alone, the same on every page (Header.jsx switches at this width too). */
 @media (max-width: 820px) {
-  .siteHeader .roomNav {
-    display: none;
+  /* Back sits where a room's tabs would be */
+  .backRow {
+    display: flex;
+    margin: 0 calc(var(--page-pad) * -1) 4px;
+    padding: 0 var(--page-pad) 4px;
+    border-bottom: 1px solid var(--line);
   }
-  .compactBar {
+  .backRow .headerBackLink {
+    margin-left: -6px;
+    font-size: 19px;
+  }
+  .backRow .backDestination {
+    display: inline !important;
+  }
+  /* Books pages: title and Add a Book on one line, the Physical / Digital / Everything switch beneath */
+  .pageHeaderRow.hasSwitch {
+    display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
   }
-  .compactBar .headerActions {
-    grid-column: 2;
+  .pageHeaderRow.hasSwitch .segmented {
+    grid-column: 1 / -1;
+    justify-self: start;
   }
-  .compactTitle.besideBack {
-    display: inline-flex;
-    font-size: 22px;
-  }
-  .compactTitle {
-    font-size: 24px;
-  }
-  .homeBar {
-    display: flex;
-    justify-content: center;
+  .pageHeaderRow.hasSwitch + .pageSubtitle {
     margin-top: 10px;
-    padding: 0;
-    border: none;
   }
-  .homeBar .addBookLabel {
-    display: inline;
+  .addBookInline {
+    flex: 0 0 auto;
+    gap: 6px;
+    white-space: nowrap;
   }
-  .homeBar .addBookButton {
-    width: auto;
-    padding: 6px 14px;
-  }
-  .homeBar .addBookButton svg {
+  .addBookInline svg {
     width: 16px;
     height: 16px;
     margin-left: -4px;
+  }
+  /* Appearance and account, at the foot of the Desk */
+  .deskSettings {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    margin-top: 28px;
+    padding-top: 18px;
+    border-top: 1px dashed var(--line);
+    text-align: center;
+  }
+  .deskSettings + .footerLinks {
+    margin-top: 18px !important;
+  }
+  .deskSettingsWho {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.4;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+  }
+  .deskSettingsWho strong {
+    color: var(--ink);
+    font-weight: 600;
+  }
+  .deskSettingsActions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
   }
   .page.hasRoomBar {
     padding-bottom: calc(var(--room-bar) + 26px + var(--safe-bottom)) !important;
@@ -3623,9 +3657,6 @@ body:has(.formActionsBar) .toastStack {
   .segmented a {
     min-height: 38px;
   }
-  .pageHeaderRow:has(.segmented) + .pageSubtitle {
-    margin-top: 10px;
-  }
   body:has(.roomBar) .toastStack {
     bottom: calc(var(--room-bar) + 12px + var(--safe-bottom));
   }
@@ -3636,13 +3667,21 @@ body:has(.formActionsBar) .toastStack {
   body.dark-mode .titleRow h1 {
     font-size: 29px !important;
   }
-  .compactTitle.besideBack {
-    display: none;
-  }
   .roomTabs {
     gap: 16px;
   }
   .roomTab {
     font-size: 19px;
+  }
+}
+/* The narrowest phones: shrink the title and crests together so they never overlap */
+@media (max-width: 340px) {
+  .titleRow h1,
+  body.dark-mode .titleRow h1 {
+    font-size: 26px !important;
+  }
+  .titleRow .headerCrest {
+    width: 50px !important;
+    height: 22px !important;
   }
 }

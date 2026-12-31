@@ -21,7 +21,7 @@ import { auth, db } from './firebase'
 import { onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword } from 'firebase/auth'
 import { collection, onSnapshot, query, writeBatch, doc, updateDoc, setDoc, where, getDoc, deleteDoc, addDoc } from 'firebase/firestore'
 import BookForm from './BookForm'
-import { BooksSwitch, Shell } from './Header'
+import { AddBookLink, BooksSwitch, DeskSettings, Shell } from './Header'
 import { formatDate, todayISO, toDate, yearOf, dateValue } from './dates'
 import { BookCover, Stars, UIHost, notify, confirmDialog, plural, pressable, ChevronUpIcon, ChevronDownIcon } from './ui'
 
@@ -386,6 +386,7 @@ function Home() {
       ))}
     </div>
   </section>
+  <DeskSettings />
   <footer className="footerLinks" style={{ marginTop: '32px', padding: '16px 0', borderTop: '1px dashed var(--line)', width: '100%', textAlign: 'center', fontSize: '13px', color: 'var(--muted)', fontFamily: 'var(--font-body)' }}>
     © {new Date().getFullYear()} Benedict Library
   </footer>
@@ -497,8 +498,9 @@ function InventoryPage({ title, subtitle, items, stats = [], noun = 'volume', em
   return (
     <Shell>
       <div className="pageView">
-        <div className="pageHeaderRow">
+        <div className={`pageHeaderRow${booksSwitch ? ' hasSwitch' : ''}`}>
           <h2 className="pageTitle">{title}</h2>
+          {booksSwitch && <AddBookLink />}
           {booksSwitch && <BooksSwitch />}
         </div>
         <p className="pageSubtitle">{subtitle}</p>
@@ -868,8 +870,9 @@ function CatalogPage() {
   return (
     <Shell>
       <div className="pageView">
-        <div className="pageHeaderRow">
+        <div className="pageHeaderRow hasSwitch">
           <h2 className="pageTitle">The Catalog</h2>
+          <AddBookLink />
           <BooksSwitch />
         </div>
         <p className="pageSubtitle">Every book on record, including the wishlist and departures.</p>
@@ -1647,7 +1650,7 @@ function WishlistPage() {
       <div className="pageView">
         <div className="pageHeaderRow">
           <h2 className="pageTitle">The Wishlist</h2>
-          <Link to="/add-book" className="btn btnPrimary">Add a Book</Link>
+          <AddBookLink />
         </div>
         <p className="pageSubtitle">Books you would like to acquire.</p>
         {wishlistBooks.length === 0 ? (
