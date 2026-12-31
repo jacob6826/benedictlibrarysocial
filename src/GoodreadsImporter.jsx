@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { collection, addDoc, writeBatch, doc, query, where, getDocs } from 'firebase/firestore';
 import { db, auth } from './firebase';
+import { Modal, notify, confirmDialog } from './ui';
+import { todayISO } from './dates';
 
 function parseCSV(text) {
   let p = '', row = [''], ret = [row], i = 0, r = 0, s = !0, l;
@@ -35,7 +37,7 @@ export default function GoodreadsImporter({ onComplete }) {
     const text = await file.text();
     const rows = parseCSV(text);
     if (rows.length < 2) {
-      alert('CSV seems empty or invalid.');
+      notify('That file is empty or is not a Goodreads CSV export.', 'error');
       setImporting(false);
       return;
     }
@@ -45,7 +47,7 @@ export default function GoodreadsImporter({ onComplete }) {
 
     setProgress(`Parsing ${dataRows.length} books...`);
 
-    const batch = writeBatch(db);
+    const pending = [];
     let count = 0;
 
     for (const row of dataRows) {
@@ -83,7 +85,7 @@ export default function GoodreadsImporter({ onComplete }) {
         finishedAt = finishedAt.replace(/\//g, '-');
       } else if (forceFinished) {
         const dateAdded = getVal('Date Added');
-        finishedAt = dateAdded ? dateAdded.replace(/\//g, '-') : new Date().toISOString().split('T')[0];
+        finishedAt = dateAdded ? dateAdded.replace(/\//g, '-') : todayISO();
       }
 
       let cataloged = getVal('Date Added');
@@ -119,19 +121,26 @@ export default function GoodreadsImporter({ onComplete }) {
         userId: auth.currentUser ? auth.currentUser.uid : null
       };
 
-      const docRef = doc(collection(db, 'books'));
-      batch.set(docRef, bookData);
+      pending.push(bookData);
       count++;
     }
 
-    setProgress(`Uploading ${count} books to the library...`);
-    
+    setProgress(`Adding ${count} books`);
+
+    let saved = 0;
     try {
-      await batch.commit();
-      alert(`Successfully imported ${count} books!`);
+      // Firestore accepts at most 500 writes at a time.
+      for (let i = 0; i < pending.length; i += 400) {
+        const batch = writeBatch(db);
+        pending.slice(i, i + 400).forEach(book => batch.set(doc(collection(db, 'books')), book));
+        await batch.commit();
+        saved += Math.min(400, pending.length - i);
+        setProgress(`Added ${saved} of ${count}`);
+      }
+      notify(`Imported ${count} ${count === 1 ? 'book' : 'books'}.`, 'success');
     } catch (err) {
       console.error(err);
-      alert('Error saving to database. See console.');
+      notify(saved > 0 ? `The import stopped after ${saved} of ${count} books. Check your connection before trying again.` : 'The import could not be saved. Check your connection and try again.', 'error');
     }
 
     setImporting(false);
@@ -140,7 +149,9 @@ export default function GoodreadsImporter({ onComplete }) {
   };
 
   const handleClearImported = async () => {
-    if (!window.confirm("Are you sure you want to delete all books imported from CSV?")) return;
+    const ok = await confirmDialog({ title: 'Delete imported books?', message: 'Every book whose location is still "Imported" will be deleted. This cannot be undone.', confirmLabel: 'Delete', danger: true });
+    if (!ok) return;
+    setShowModal(false);
     setImporting(true);
     setProgress('Clearing...');
     try {
@@ -150,144 +161,58 @@ export default function GoodreadsImporter({ onComplete }) {
         where('userId', '==', auth.currentUser ? auth.currentUser.uid : null)
       );
       const querySnapshot = await getDocs(q);
-      const batch = writeBatch(db);
-      querySnapshot.forEach(docSnap => {
-        batch.delete(doc(db, 'books', docSnap.id));
-      });
-      await batch.commit();
-      alert(`Successfully deleted ${querySnapshot.size} imported books!`);
+      const ids = querySnapshot.docs.map(docSnap => docSnap.id);
+      for (let i = 0; i < ids.length; i += 400) {
+        const batch = writeBatch(db);
+        ids.slice(i, i + 400).forEach(bookId => batch.delete(doc(db, 'books', bookId)));
+        await batch.commit();
+      }
+      notify(`Deleted ${ids.length} imported ${ids.length === 1 ? 'book' : 'books'}.`, 'success');
     } catch (err) {
       console.error(err);
-      alert('Error clearing books. See console.');
+      notify('The imported books could not be deleted. Try again.', 'error');
     }
     setImporting(false);
     setProgress('');
   };
 
   return (
-    <div style={{ display: 'inline-block' }}>
-      <button 
-        type="button" 
-        className="primaryBtn" 
-        style={{ background: 'var(--muted)', cursor: importing ? 'wait' : 'pointer' }}
-        onClick={() => setShowModal(true)}
-        disabled={importing}
-      >
-        {importing ? progress : 'Import Goodreads CSV'}
+    <>
+      <button type="button" className="btn btnQuiet" onClick={() => setShowModal(true)} disabled={importing}>
+        {importing ? progress : 'Import from Goodreads'}
       </button>
 
       {showModal && (
-        <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.7)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px' }}>
-          <div style={{ background: 'var(--cream)', border: '8px double var(--line)', maxWidth: '420px', width: '100%', padding: '24px', position: 'relative', boxShadow: '0 20px 40px rgba(0,0,0,0.4)', borderRadius: '4px', fontFamily: 'Cormorant Garamond, serif', color: 'var(--ink)' }}>
-            <button 
-              style={{ position: 'absolute', top: '10px', right: '14px', background: 'transparent', border: 'none', fontSize: '24px', cursor: 'pointer', color: 'var(--muted)', fontFamily: 'inherit' }} 
-              onClick={() => setShowModal(false)}
-            >
-              ×
-            </button>
-            <h3 style={{ fontSize: '24px', margin: '0 0 12px 0', borderBottom: '1px solid var(--line)', paddingBottom: '6px', color: 'var(--blue)' }}>CSV Import Settings</h3>
-            
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', margin: '18px 0', fontSize: '13px', fontFamily: 'Inter, sans-serif', color: 'var(--ink)' }}>
-              <label style={{ display: 'flex', alignItems: 'flex-start', gap: '8px', cursor: 'pointer', userSelect: 'none' }}>
-                <input 
-                  type="checkbox" 
-                  checked={forceAudiobook} 
-                  onChange={e => setForceAudiobook(e.target.checked)} 
-                  style={{ accentColor: 'var(--blue)', width: '16px', height: '16px', cursor: 'pointer', marginTop: '2px' }}
-                />
-                <div>
-                  <strong>Force Audiobook Format</strong>
-                  <span style={{ fontSize: '11px', color: 'var(--muted)', display: 'block', marginTop: '2px' }}>Import all volumes in this list as audiobooks.</span>
-                </div>
-              </label>
-              
-              <label style={{ display: 'flex', alignItems: 'flex-start', gap: '8px', cursor: 'pointer', userSelect: 'none' }}>
-                <input 
-                  type="checkbox" 
-                  checked={forceFinished} 
-                  onChange={e => setForceFinished(e.target.checked)} 
-                  style={{ accentColor: 'var(--blue)', width: '16px', height: '16px', cursor: 'pointer', marginTop: '2px' }}
-                />
-                <div>
-                  <strong>Mark all as Completed (Finished)</strong>
-                  <span style={{ fontSize: '11px', color: 'var(--muted)', display: 'block', marginTop: '2px' }}>Populate finished date so they appear in your Annals.</span>
-                </div>
-              </label>
-            </div>
-
-            <div style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end', marginTop: '20px', flexWrap: 'wrap', alignItems: 'center' }}>
-              <button 
-                type="button" 
-                onClick={handleClearImported}
-                style={{ 
-                  cursor: 'pointer', 
-                  fontSize: '12px', 
-                  padding: '6px 14px', 
-                  margin: 0, 
-                  borderRadius: '999px', 
-                  fontWeight: 'bold', 
-                  background: '#a05252', 
-                  color: '#ffffff', 
-                  border: 'none',
-                  boxShadow: '0 2px 6px rgba(0,0,0,0.15)'
-                }}
-              >
-                Clear Previous Import
-              </button>
-              
-              <div style={{ flexGrow: 1 }} />
-
-              <button 
-                type="button" 
-                onClick={() => setShowModal(false)}
-                style={{ 
-                  cursor: 'pointer', 
-                  fontSize: '12px', 
-                  padding: '6px 14px', 
-                  margin: 0, 
-                  borderRadius: '999px', 
-                  fontWeight: 'bold', 
-                  background: 'var(--muted)', 
-                  color: '#ffffff', 
-                  border: 'none',
-                  boxShadow: '0 2px 6px rgba(0,0,0,0.15)'
-                }}
-              >
-                Cancel
-              </button>
-              
-              <label 
-                style={{ 
-                  cursor: 'pointer', 
-                  fontSize: '12px', 
-                  padding: '6px 14px', 
-                  margin: 0, 
-                  borderRadius: '999px', 
-                  fontWeight: 'bold', 
-                  background: 'var(--blue)', 
-                  color: '#ffffff', 
-                  border: 'none', 
-                  display: 'inline-flex', 
-                  alignItems: 'center',
-                  boxShadow: '0 2px 6px rgba(0,0,0,0.15)'
-                }}
-              >
-                Choose CSV File
-                <input 
-                  type="file" 
-                  accept=".csv" 
-                  style={{ display: 'none' }} 
-                  onChange={(e) => {
-                    handleFileChange(e);
-                    setShowModal(false);
-                  }}
-                  disabled={importing}
-                />
-              </label>
-            </div>
+        <Modal title="Import from Goodreads" onClose={() => setShowModal(false)}>
+          <p className="dialogMessage">Choose the CSV file from Goodreads (My Books, then Import and export). Imported books get the location "Imported".</p>
+          <div className="modalOptions">
+            <label className="checkRow">
+              <input type="checkbox" checked={forceAudiobook} onChange={e => setForceAudiobook(e.target.checked)} />
+              <span><strong>Import everything as audiobooks</strong><span className="fieldHint">Use for a list that is all audio.</span></span>
+            </label>
+            <label className="checkRow">
+              <input type="checkbox" checked={forceFinished} onChange={e => setForceFinished(e.target.checked)} />
+              <span><strong>Mark everything as finished</strong><span className="fieldHint">Fills in a finish date so the books appear in your Annals.</span></span>
+            </label>
           </div>
-        </div>
+          <div className="dialogActions modalActions">
+            <button type="button" className="btn btnDangerQuiet" onClick={handleClearImported}>Delete earlier import</button>
+            <label className="btn btnPrimary fileButton">
+              Choose CSV file
+              <input
+                type="file"
+                accept=".csv,text/csv"
+                className="srOnly"
+                onChange={(e) => {
+                  handleFileChange(e);
+                  setShowModal(false);
+                }}
+                disabled={importing}
+              />
+            </label>
+          </div>
+        </Modal>
       )}
-    </div>
+    </>
   );
 }

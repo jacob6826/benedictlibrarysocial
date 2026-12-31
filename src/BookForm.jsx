@@ -1,22 +1,15 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Html5Qrcode } from 'html5-qrcode';
 import { useNavigate, useParams, Link } from 'react-router-dom';
-import { doc, getDoc, setDoc, addDoc, collection, deleteDoc } from 'firebase/firestore';
+import { doc, setDoc, addDoc, collection, deleteDoc } from 'firebase/firestore';
 import { db, auth } from './firebase';
-import { useLibrary, Header } from './App';
+import { useLibrary } from './App';
+import { Shell } from './Header';
+import { todayISO } from './dates';
+import { BookCover, RatingInput, notify, confirmDialog } from './ui';
 import GoodreadsImporter from './GoodreadsImporter';
 import JSONImporter from './JSONImporter';
 
-function Shell({ children }) { 
-  return (
-    <div className="page" style={{ position: 'relative' }}>
-      <Header />
-      {children}
-    </div>
-  ); 
-}
-
-const defaultBook = {
+const newBook = () => ({
   title: '',
   author: '',
   type: 'Physical',
@@ -45,18 +38,79 @@ const defaultBook = {
   currentPage: '',
   totalPages: '',
   readingSessions: []
-};
+});
+
+const STATUS_OPTIONS = [
+  ['Owned', 'Owned'],
+  ['Currently Reading', 'Currently reading'],
+  ['Queue', 'In the reading queue'],
+  ['Wishlist', 'Wishlist'],
+  ['Borrowed', 'Borrowed from someone'],
+  ['On Loan', 'On loan to someone'],
+  ['Gifted', 'Gifted away'],
+  ['Sold', 'Sold'],
+  ['Donated', 'Donated'],
+];
+
+/** Searches Google Books, then Open Library, and returns up to six matches in one shape. */
+async function searchBooks(text) {
+  const results = [];
+  try {
+    const res = await fetch(`https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(text)}&maxResults=6&printType=books`);
+    if (res.ok) {
+      const data = await res.json();
+      (data.items || []).forEach(entry => {
+        const info = entry.volumeInfo || {};
+        if (!info.title) return;
+        const ids = info.industryIdentifiers || [];
+        const isbn = (ids.find(i => i.type === 'ISBN_13') || ids.find(i => i.type === 'ISBN_10') || {}).identifier || '';
+        results.push({
+          key: `g-${entry.id}`,
+          title: info.subtitle ? `${info.title}: ${info.subtitle}` : info.title,
+          author: (info.authors || []).join(', '),
+          year: (info.publishedDate || '').slice(0, 4),
+          isbn,
+          totalPages: info.pageCount ? String(info.pageCount) : '',
+          coverUrl: info.imageLinks?.thumbnail ? info.imageLinks.thumbnail.replace('http:', 'https:') : '',
+        });
+      });
+    }
+  } catch (e) {
+    console.error('Google Books search failed:', e);
+  }
+  if (results.length > 0) return results;
+
+  const olRes = await fetch(`https://openlibrary.org/search.json?q=${encodeURIComponent(text)}&limit=6&fields=key,title,author_name,first_publish_year,cover_i,isbn,number_of_pages_median`);
+  if (!olRes.ok) throw new Error(`Open Library responded ${olRes.status}`);
+  const olData = await olRes.json();
+  return (olData.docs || []).filter(d => d.title).map(d => ({
+    key: `o-${d.key}`,
+    title: d.title,
+    author: (d.author_name || []).join(', '),
+    year: d.first_publish_year ? String(d.first_publish_year) : '',
+    isbn: (d.isbn || []).find(i => i.length === 13) || (d.isbn || [])[0] || '',
+    totalPages: d.number_of_pages_median ? String(d.number_of_pages_median) : '',
+    coverUrl: d.cover_i ? `https://covers.openlibrary.org/b/id/${d.cover_i}-L.jpg` : '',
+  }));
+}
 
 export default function BookForm() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { allBooks } = useLibrary();
-  const [formData, setFormData] = useState(defaultBook);
-  const [loading, setLoading] = useState(!!id);
+  const existing = id ? allBooks.find(b => b.id === id) : null;
+  const [formData, setFormData] = useState(newBook);
+  const [loadedId, setLoadedId] = useState(null);
   const [fetchingCover, setFetchingCover] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [showOtherLocation, setShowOtherLocation] = useState(false);
   const [showOtherSeries, setShowOtherSeries] = useState(false);
-  
+
+  // Look up a book by title, author or ISBN
+  const [lookupText, setLookupText] = useState('');
+  const [lookupResults, setLookupResults] = useState(null);
+  const [lookingUp, setLookingUp] = useState(false);
+
   // Barcode scanner states
   const [scanning, setScanning] = useState(false);
   const [scanner, setScanner] = useState(null);
@@ -91,32 +145,33 @@ export default function BookForm() {
     };
   }, []);
 
-  const startScanner = () => {
+
+  const startScanner = async () => {
     setScanning(true);
-    // Give DOM a millisecond to render the scanner container div
-    setTimeout(() => {
+    try {
+      // The scanner is large, so it is only downloaded when someone asks for it.
+      const { Html5Qrcode } = await import('html5-qrcode');
       const html5QrCode = new Html5Qrcode("scanner-reader");
       setScanner(html5QrCode);
-      
-      html5QrCode.start(
+      await html5QrCode.start(
         { facingMode: "environment" }, // Rear camera
         {
           fps: 10,
           qrbox: { width: 260, height: 160 } // Optimized rectangle bounding box for 1D barcodes
         },
         (decodedText) => {
-          // Barcode detected successfully
           handleBarcodeDecoded(decodedText, html5QrCode);
         },
-        (errorMessage) => {
-          // Verbose frame decoding errors can be ignored
+        () => {
+          // Frames without a readable barcode are expected; nothing to do.
         }
-      ).catch(err => {
-        alert("Camera access denied or device error: " + err);
-        setScanning(false);
-        setScanner(null);
-      });
-    }, 100);
+      );
+    } catch (err) {
+      console.error(err);
+      notify('The camera could not be opened. Allow camera access for this site, or type the ISBN instead.', 'error');
+      setScanning(false);
+      setScanner(null);
+    }
   };
 
   const stopScanner = () => {
@@ -180,6 +235,7 @@ export default function BookForm() {
     await handleFetchMetadataByIsbn(cleanIsbn);
   };
 
+
   const handleFetchMetadataByIsbn = async (cleanIsbn) => {
     setFetchingCover(true);
     try {
@@ -231,17 +287,52 @@ export default function BookForm() {
           coverUrl: coverUrl || prev.coverUrl,
           provenance: description ? `Automatic Import: ${description}\n\n${prev.provenance}` : prev.provenance
         }));
-        alert(`Successfully scanned and loaded details for: "${title}"`);
+        notify(`Details loaded for "${title}".`, 'success');
       } else {
         setFormData(prev => ({ ...prev, isbn: cleanIsbn }));
-        alert(`Scanned ISBN: ${cleanIsbn}, but no cataloged book details were found online. The ISBN has been auto-filled.`);
+        notify(`No details were found online for ISBN ${cleanIsbn}. The ISBN has been filled in; enter the rest by hand.`, 'info');
       }
     } catch (err) {
       console.error(err);
       setFormData(prev => ({ ...prev, isbn: cleanIsbn }));
-      alert(`Scanned ISBN: ${cleanIsbn}, but an error occurred fetching details. The ISBN has been auto-filled.`);
+      notify(`The lookup for ISBN ${cleanIsbn} failed. The ISBN has been filled in; enter the rest by hand.`, 'error');
     }
     setFetchingCover(false);
+  };
+
+
+  const handleLookup = async () => {
+    const text = lookupText.trim();
+    if (!text) return;
+    const digits = text.replace(/[-\s]/g, '');
+    if (/^(\d{9}[\dXx]|\d{13})$/.test(digits)) {
+      setLookupResults(null);
+      await handleFetchMetadataByIsbn(digits);
+      return;
+    }
+    setLookingUp(true);
+    try {
+      setLookupResults(await searchBooks(text));
+    } catch (err) {
+      console.error(err);
+      setLookupResults(null);
+      notify('The search failed. Check your connection, or enter the details by hand.', 'error');
+    }
+    setLookingUp(false);
+  };
+
+  const applyLookupResult = (r) => {
+    setFormData(prev => ({
+      ...prev,
+      title: r.title || prev.title,
+      author: r.author || prev.author,
+      isbn: r.isbn || prev.isbn,
+      totalPages: r.totalPages || prev.totalPages,
+      coverUrl: r.coverUrl || prev.coverUrl,
+    }));
+    setLookupResults(null);
+    setLookupText('');
+    notify(`Details filled in for "${r.title}". Check them, then save.`, 'success');
   };
 
   const allLocations = Array.from(new Set([
@@ -263,43 +354,29 @@ export default function BookForm() {
     }).filter(Boolean)
   )).sort();
 
+
+  // Fill the form once for the book being edited. Later background updates must not overwrite typing.
   useEffect(() => {
-    if (id) {
-      getDoc(doc(db, 'books', id)).then(docSnap => {
-        if (docSnap.exists()) {
-          const data = docSnap.data();
-          // Backward compatibility for old "Queue" status
-          if (data.status === 'Queue') {
-            data.status = 'Owned';
-            data.inQueue = true;
-          }
-          setFormData({
-            rating: 0,
-            price: '',
-            purchaseUrl: '',
-            quotes: [],
-            currentPage: '',
-            totalPages: '',
-            readingSessions: [],
-            ...data,
-            tags: Array.isArray(data.tags) ? data.tags.join(', ') : ''
-          });
-          if (data.location && !allLocations.includes(data.location)) {
-            setShowOtherLocation(true);
-          }
-          if (data.series && !allSeries.includes(data.series)) {
-            setShowOtherSeries(true);
-          }
-        }
-        setLoading(false);
-      });
-    } else {
-      setLoading(false);
+    if (!id || !existing || loadedId === id) return;
+    const data = { ...existing };
+    delete data.id;
+    // Backward compatibility for old "Queue" status
+    if (data.status === 'Queue') {
+      data.status = 'Owned';
+      data.inQueue = true;
     }
-  }, [id, allBooks]); // eslint-disable-line react-hooks/exhaustive-deps
+    setFormData({
+      ...newBook(),
+      ...data,
+      inQueue: Boolean(data.inQueue),
+      tags: Array.isArray(data.tags) ? data.tags.join(', ') : (data.tags || '')
+    });
+    setShowOtherLocation(Boolean(data.location) && !allLocations.includes(data.location));
+    setLoadedId(id);
+  }, [id, existing, loadedId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleFetchCover = async () => {
-    if (!formData.title && !formData.isbn) return alert('Please enter a title or ISBN first.');
+    if (!formData.title && !formData.isbn) return notify('Enter a title or ISBN first.', 'error');
     setFetchingCover(true);
     try {
       let url = null;
@@ -340,14 +417,16 @@ export default function BookForm() {
 
       if (url) {
         setFormData(prev => ({ ...prev, coverUrl: url.replace('http:', 'https:') }));
+        notify('Cover found.', 'success');
       } else {
-        alert('No cover found on Google Books or OpenLibrary. You may need to paste an image URL manually.');
+        notify('No cover was found. You can paste an image address instead.', 'info');
       }
     } catch (e) {
-      alert('Error fetching cover. Check your connection or try entering an ISBN.');
+      notify('The cover search failed. Check your connection or try an ISBN.', 'error');
     }
     setFetchingCover(false);
   };
+
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -356,18 +435,25 @@ export default function BookForm() {
       if (name === 'status' && value === 'Queue') {
         next.inQueue = true;
       }
-      if (name === 'status' && value === 'On Loan') {
-        if (!next.lentAt) {
-          next.lentAt = new Date().toISOString().split('T')[0];
-        }
+      if (name === 'status' && value === 'On Loan' && !next.lentAt) {
+        next.lentAt = todayISO();
+      }
+      if (name === 'status' && value === 'Currently Reading' && !next.startedAt) {
+        next.startedAt = todayISO();
       }
       return next;
     });
   };
 
+  const goBack = (fallback) => {
+    if (window.history.state && window.history.state.idx > 0) navigate(-1);
+    else navigate(fallback, { replace: true });
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
-    
+    if (saving) return;
+
     // Clean up lending and wishlist fields if the book is not active in those states
     const cleanedFormData = { ...formData };
     if (cleanedFormData.status !== 'On Loan') {
@@ -382,288 +468,352 @@ export default function BookForm() {
 
     const dataToSave = {
       ...cleanedFormData,
+      title: cleanedFormData.title.trim(),
+      author: cleanedFormData.author.trim(),
       currentPage: cleanedFormData.currentPage === '' ? '' : parseInt(cleanedFormData.currentPage, 10),
       totalPages: cleanedFormData.totalPages === '' ? '' : parseInt(cleanedFormData.totalPages, 10),
       tags: cleanedFormData.tags.split(',').map(t => t.trim()).filter(t => t),
       userId: auth.currentUser ? auth.currentUser.uid : null
     };
 
-    if (id) {
-      await setDoc(doc(db, 'books', id), dataToSave, { merge: true });
-    } else {
-      await addDoc(collection(db, 'books'), { ...dataToSave, createdAt: new Date() });
+    setSaving(true);
+    try {
+      if (id) {
+        await setDoc(doc(db, 'books', id), dataToSave, { merge: true });
+        notify('Changes saved.', 'success');
+        goBack(`/book/${id}`);
+      } else {
+        const created = await addDoc(collection(db, 'books'), { ...dataToSave, createdAt: new Date() });
+        notify(`"${dataToSave.title}" was added to the library.`, 'success');
+        navigate(`/book/${created.id}`, { replace: true });
+      }
+    } catch (err) {
+      console.error(err);
+      notify('The book could not be saved. Check your connection and try again.', 'error');
+      setSaving(false);
     }
-    navigate(-1);
   };
 
   const handleDelete = async () => {
-    if (window.confirm("Are you sure you want to permanently delete this book?")) {
+    const ok = await confirmDialog({ title: `Delete "${formData.title || 'this book'}"?`, message: 'Its notes, passages and reading log go with it. This cannot be undone.', confirmLabel: 'Delete', danger: true });
+    if (!ok) return;
+    try {
       await deleteDoc(doc(db, 'books', id));
-      navigate('/');
+      notify('The book was deleted.');
+      navigate('/', { replace: true });
+    } catch (err) {
+      console.error(err);
+      notify('The book could not be deleted. Try again.', 'error');
     }
   };
 
-  if (loading) return <Shell><div className="pageView" style={{textAlign: 'center'}}>Loading...</div></Shell>;
+  if (id && !existing && loadedId !== id) {
+    return (
+      <Shell>
+        <div className="pageView">
+          <h2 className="pageTitle">Book Not Found</h2>
+          <div className="emptyState">
+            <p>This book is not in your library. It may have been deleted.</p>
+            <Link to="/catalog" className="btn btnPrimary">Open the Catalog</Link>
+          </div>
+        </div>
+      </Shell>
+    );
+  }
+
+  const seriesIsCustom = showOtherSeries || (formData.series && !allSeries.includes(formData.series));
+  const locationIsCustom = showOtherLocation || (formData.location && !allLocations.includes(formData.location));
+  const isPhysical = formData.type === 'Physical';
+  const busy = fetchingCover || lookingUp;
 
   return (
     <Shell>
-      <div className="pageView">
-        <button type="button" onClick={() => navigate(-1)} style={{ border: 'none', background: 'none', padding: 0, cursor: 'pointer', font: 'inherit', color: 'var(--blue)', marginBottom: '8px', display: 'inline-block' }}>← Cancel</button>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', width: '100%' }}>
-          <h2 className="pageTitle" style={{ margin: 0 }}>{id ? 'Edit Book' : 'Catalog New Book'}</h2>
-          {!id && (
-            <div style={{ display: 'flex', gap: '10px' }}>
-              <JSONImporter />
-              <GoodreadsImporter />
-            </div>
-          )}
-        </div>
-        
-        <form onSubmit={handleSubmit} style={{ display: 'grid', gap: '20px', marginTop: '20px' }}>
-          <div className="panel" style={{ display: 'grid', gap: '15px' }}>
-            <div className="searchBar" style={{ margin: 0 }}>
-              <div style={{display:"flex", justifyContent:"space-between"}}><label style={{display: "block", marginBottom: "4px", fontSize: "12px", color: "var(--muted)"}}>Title</label><button type="button" onClick={handleFetchCover} disabled={fetchingCover} style={{fontSize:"10px", padding:"2px 6px", borderRadius:"4px", background:fetchingCover?"#d8c6ad":"#efe4d0", border:"1px solid #d8c6ad", cursor:fetchingCover?"wait":"pointer", color:"#6d5d48"}}>{fetchingCover ? 'Fetching...' : 'Fetch Cover API'}</button></div>
-              <input name="title" value={formData.title} onChange={handleChange} required />
-            </div>
-            
-            <div className="searchBar" style={{ margin: 0 }}>
-              <label style={{display: 'block', marginBottom: '4px', fontSize: '12px', color: 'var(--muted)'}}>Author</label>
-              <input name="author" value={formData.author} onChange={handleChange} required />
-            </div>
+      <div className="pageView formPage">
+        <h2 className="pageTitle">{id ? 'Edit Book' : 'Add a Book'}</h2>
+        {!id && <p className="pageSubtitle">Search for the book or scan its barcode to fill in the details, or type them yourself.</p>}
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: '10px', alignItems: 'end' }}>
-              <div className="searchBar" style={{ margin: 0 }}>
-                <label style={{display: 'block', marginBottom: '4px', fontSize: '12px', color: 'var(--muted)'}}>ISBN (Optional - scans physical barcode)</label>
-                <input name="isbn" value={formData.isbn || ''} onChange={handleChange} placeholder="e.g. 9780143127550" />
+        <form onSubmit={handleSubmit} className="bookForm">
+          {!id && (
+          <section className="formSection" aria-labelledby="form-find">
+            <h3 id="form-find">Find the book</h3>
+            <div className="lookupRow">
+              <div className="field">
+                <label className="fieldLabel" htmlFor="book-lookup">Title, author or ISBN</label>
+                <input
+                  id="book-lookup"
+                  className="textInput"
+                  type="search"
+                  value={lookupText}
+                  onChange={e => setLookupText(e.target.value)}
+                  onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); handleLookup(); } }}
+                  autoComplete="off"
+                />
               </div>
-              <button 
-                type="button" 
-                onClick={scanning ? stopScanner : startScanner}
-                style={{ 
-                  height: '42px',
-                  padding: '0 16px',
-                  borderRadius: '999px',
-                  background: scanning ? '#a05252' : 'var(--blue)',
-                  color: '#fff',
-                  border: 'none',
-                  fontWeight: 'bold',
-                  cursor: 'pointer',
-                  fontSize: '12px',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '6px',
-                  outline: 'none',
-                  userSelect: 'none'
-                }}
-              >
-                📷 {scanning ? 'Stop Scan' : 'Scan Barcode'}
+              <button type="button" className="btn btnPrimary" onClick={handleLookup} disabled={busy || !lookupText.trim()}>
+                {busy ? 'Searching' : 'Search'}
+              </button>
+              <button type="button" className="btn btnQuiet" onClick={scanning ? stopScanner : startScanner}>
+                {scanning ? 'Stop scanning' : 'Scan barcode'}
               </button>
             </div>
 
             {scanning && (
-              <div className="panel" style={{ background: '#000', padding: '12px', borderRadius: '12px', overflow: 'hidden', border: '1px solid var(--line)', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-                <div id="scanner-reader" style={{ width: '100%', maxWidth: '360px', background: '#000' }}></div>
-                <div style={{ textAlign: 'center', color: '#8ea6d2', fontSize: '11px', marginTop: '8px', fontWeight: 'bold' }}>
-                  Center the book's barcode inside the frame.
-                </div>
+              <div className="scannerBox">
+                <div id="scanner-reader" />
+                <p>Center the barcode on the back of the book inside the frame.</p>
               </div>
             )}
 
-            <div className="searchBar" style={{ margin: 0 }}>
-              <label style={{display: 'block', marginBottom: '4px', fontSize: '12px', color: 'var(--muted)'}}>Rating</label>
-              <div style={{ display: 'flex', gap: '6px', fontSize: '24px', cursor: 'pointer', color: '#efe4d0', userSelect: 'none' }}>
-                {[1, 2, 3, 4, 5, 6, 7].map(star => (
-                  <span 
-                    key={star} 
-                    onClick={() => setFormData(prev => ({ ...prev, rating: star }))} 
-                    style={{ color: star <= formData.rating ? '#dca842' : '#efe4d0', transition: 'color 0.2s' }}
-                  >
-                    ★
-                  </span>
-                ))}
-                {formData.rating > 0 && (
-                  <button 
-                    type="button" 
-                    onClick={() => setFormData(prev => ({ ...prev, rating: 0 }))} 
-                    style={{ background: 'transparent', border: 'none', color: 'var(--muted)', fontSize: '11px', alignSelf: 'center', marginLeft: '10px', cursor: 'pointer', fontFamily: 'inherit' }}
-                  >
-                    Clear
-                  </button>
-                )}
-              </div>
-            </div>
+            {lookupResults && (
+              lookupResults.length === 0 ? (
+                <p className="fieldHint" role="status">No matches. Try fewer words, or enter the details below.</p>
+              ) : (
+                <ul className="lookupResults" aria-label="Search results">
+                  {lookupResults.map(r => (
+                    <li key={r.key}>
+                      <button type="button" className="lookupResult" onClick={() => applyLookupResult(r)}>
+                        {r.coverUrl ? <img src={r.coverUrl} alt="" loading="lazy" /> : <span className="lookupNoCover" aria-hidden="true" />}
+                        <span className="lookupText">
+                          <strong>{r.title}</strong>
+                          <span>{[r.author, r.year].filter(Boolean).join(' · ') || 'Author unrecorded'}</span>
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )
+            )}
+          </section>
+          )}
 
-            <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '15px' }}>
-              <div className="searchBar" style={{ margin: 0 }}>
-                <label style={{display: 'block', marginBottom: '4px', fontSize: '12px', color: 'var(--muted)'}}>Series (Optional)</label>
-                <select value={showOtherSeries || (formData.series && !allSeries.includes(formData.series)) ? 'Other...' : (formData.series || '')} onChange={(e) => { 
-                  if (e.target.value === 'Other...') { 
-                    setShowOtherSeries(true); 
-                    if (allSeries.includes(formData.series)) setFormData(prev => ({...prev, series: ''})); 
-                  } else { 
-                    setShowOtherSeries(false); 
-                    setFormData(prev => ({...prev, series: e.target.value})); 
-                  } 
-                }} style={{ width: '100%', border: '1px solid var(--line)', background: '#fffaf6', borderRadius: '999px', padding: '12px 16px', font: 'inherit', color: 'var(--ink)', marginBottom: showOtherSeries ? '8px' : 0 }}>
-                  <option value="">None</option>
-                  {allSeries.map(s => <option key={s} value={s}>{s}</option>)}
-                  <option value="Other...">Other...</option>
-                </select>
-                {showOtherSeries && (
-                  <input name="series" value={formData.series} onChange={handleChange} placeholder="Enter series name..." style={{ marginTop: '8px' }} />
-                )}
-              </div>
-              <div className="searchBar" style={{ margin: 0 }}>
-                <label style={{display: 'block', marginBottom: '4px', fontSize: '12px', color: 'var(--muted)'}}>Series #</label>
-                <input name="seriesNumber" value={formData.seriesNumber || ''} onChange={handleChange} placeholder="e.g. 1" />
+          <section className="formSection" aria-labelledby="form-essentials">
+            <h3 id="form-essentials">Essentials</h3>
+            <div className="essentialsRow">
+              <BookCover label={formData.title || 'Cover'} coverUrl={formData.coverUrl} />
+              <div className="essentialsFields">
+                <div className="field">
+                  <label className="fieldLabel" htmlFor="book-title">Title</label>
+                  <input id="book-title" className="textInput" name="title" value={formData.title} onChange={handleChange} required />
+                </div>
+                <div className="field">
+                  <label className="fieldLabel" htmlFor="book-author">Author</label>
+                  <input id="book-author" className="textInput" name="author" value={formData.author} onChange={handleChange} required />
+                </div>
               </div>
             </div>
 
             <div className="form-grid-2col">
-              <div className="searchBar" style={{ margin: 0 }}>
-                <label style={{display: 'block', marginBottom: '4px', fontSize: '12px', color: 'var(--muted)'}}>Format Type</label>
-                <select name="type" value={formData.type} onChange={handleChange} style={{ width: '100%', border: '1px solid var(--line)', background: '#fffaf6', borderRadius: '999px', padding: '12px 16px', font: 'inherit', color: 'var(--ink)' }}>
+              <div className="field">
+                <label className="fieldLabel" htmlFor="book-type">Format</label>
+                <select id="book-type" className="textInput" name="type" value={formData.type} onChange={handleChange}>
                   <option>Physical</option>
                   <option>Ebook</option>
                   <option>Audiobook</option>
                 </select>
               </div>
-
-              <div className="searchBar" style={{ margin: 0 }}>
-                <label style={{display: 'block', marginBottom: '4px', fontSize: '12px', color: 'var(--muted)'}}>Status</label>
-                <select name="status" value={formData.status} onChange={handleChange} style={{ width: '100%', border: '1px solid var(--line)', background: '#fffaf6', borderRadius: '999px', padding: '12px 16px', font: 'inherit', color: 'var(--ink)' }}>
-                  <option>Owned</option>
-                  <option>Queue</option>
-                  <option>Wishlist</option>
-                  <option>Borrowed</option>
-                  <option>On Loan</option>
-                  <option>Currently Reading</option>
-                  <option>Gifted</option>
-                  <option>Sold</option>
-                  <option>Donated</option>
+              <div className="field">
+                <label className="fieldLabel" htmlFor="book-status">Status</label>
+                <select id="book-status" className="textInput" name="status" value={formData.status} onChange={handleChange}>
+                  {STATUS_OPTIONS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
                 </select>
               </div>
             </div>
-            
+
             {formData.status === 'Wishlist' && (
-              <div className="panel" style={{ display: 'grid', gap: '15px', background: '#fffcf7', border: '1px solid #d8c6ad', padding: '16px', borderRadius: '12px', marginTop: '10px' }}>
-                <h4 style={{ margin: 0, fontFamily: 'Cormorant Garamond, serif', fontSize: '18px', color: 'var(--blue)' }}>Acquisition Details (Wishlist)</h4>
+              <fieldset className="formSubsection">
+                <legend>Wishlist details</legend>
                 <div className="form-grid-price-url">
-                  <div className="searchBar" style={{ margin: 0 }}>
-                    <label style={{ display: 'block', marginBottom: '4px', fontSize: '12px', color: 'var(--muted)' }}>Planned Price</label>
-                    <input name="price" value={formData.price || ''} onChange={handleChange} placeholder="e.g. $19.99" />
+                  <div className="field">
+                    <label className="fieldLabel" htmlFor="book-price">Price <span className="fieldOptional">optional</span></label>
+                    <input id="book-price" className="textInput" name="price" value={formData.price || ''} onChange={handleChange} placeholder="$19.99" />
                   </div>
-                  <div className="searchBar" style={{ margin: 0 }}>
-                    <label style={{ display: 'block', marginBottom: '4px', fontSize: '12px', color: 'var(--muted)' }}>Purchase URL (Optional)</label>
-                    <input name="purchaseUrl" value={formData.purchaseUrl || ''} onChange={handleChange} placeholder="e.g. https://..." />
+                  <div className="field">
+                    <label className="fieldLabel" htmlFor="book-purchase">Where to buy <span className="fieldOptional">optional</span></label>
+                    <input id="book-purchase" className="textInput" type="url" name="purchaseUrl" value={formData.purchaseUrl || ''} onChange={handleChange} placeholder="https://" />
                   </div>
                 </div>
-              </div>
+              </fieldset>
             )}
 
             {formData.status === 'On Loan' && (
-              <div className="panel" style={{ display: 'grid', gap: '15px', background: '#fffcf7', border: '1px solid #d8c6ad', padding: '16px', borderRadius: '12px', marginTop: '10px' }}>
-                <h4 style={{ margin: 0, fontFamily: 'Cormorant Garamond, serif', fontSize: '18px', color: 'var(--blue)' }}>Lending Registry Details</h4>
-                
+              <fieldset className="formSubsection">
+                <legend>Loan details</legend>
+                <div className="field">
+                  <label className="fieldLabel" htmlFor="book-borrower">Borrower</label>
+                  <input id="book-borrower" className="textInput" name="borrower" value={formData.borrower || ''} onChange={handleChange} list="borrowers-list" required />
+                  <datalist id="borrowers-list">
+                    {allBorrowers.map(b => <option key={b} value={b} />)}
+                  </datalist>
+                </div>
                 <div className="form-grid-2col">
-                  <div className="searchBar" style={{ margin: 0 }}>
-                    <label style={{ display: 'block', marginBottom: '4px', fontSize: '12px', color: 'var(--muted)' }}>Borrower Name</label>
-                    <input name="borrower" value={formData.borrower || ''} onChange={handleChange} list="borrowers-list" required placeholder="Who is borrowing this book?" />
-                    <datalist id="borrowers-list">
-                      {allBorrowers.map(b => <option key={b} value={b} />)}
-                    </datalist>
+                  <div className="field">
+                    <label className="fieldLabel" htmlFor="book-lent">Date lent</label>
+                    <input id="book-lent" className="textInput" type="date" name="lentAt" value={formData.lentAt || ''} onChange={handleChange} required />
                   </div>
-
-                  <div className="searchBar" style={{ margin: 0 }}>
-                    <label style={{ display: 'block', marginBottom: '4px', fontSize: '12px', color: 'var(--muted)' }}>Date Lent</label>
-                    <input type="date" name="lentAt" value={formData.lentAt || ''} onChange={handleChange} required style={{ width: '100%', border: '1px solid var(--line)', background: '#fffaf6', borderRadius: '999px', padding: '12px 16px', font: 'inherit', color: 'var(--ink)' }} />
+                  <div className="field">
+                    <label className="fieldLabel" htmlFor="book-due">Date due <span className="fieldOptional">optional</span></label>
+                    <input id="book-due" className="textInput" type="date" name="dueAt" value={formData.dueAt || ''} onChange={handleChange} />
                   </div>
                 </div>
-
-                <div className="searchBar" style={{ margin: 0 }}>
-                  <label style={{ display: 'block', marginBottom: '4px', fontSize: '12px', color: 'var(--muted)' }}>Date Due (Optional)</label>
-                  <input type="date" name="dueAt" value={formData.dueAt || ''} onChange={handleChange} style={{ width: '100%', border: '1px solid var(--line)', background: '#fffaf6', borderRadius: '999px', padding: '12px 16px', font: 'inherit', color: 'var(--ink)' }} />
-                </div>
-              </div>
+              </fieldset>
             )}
 
-            <div className="searchBar" style={{ margin: 0 }}>
-              <label style={{display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', padding: '12px 16px', border: '1px solid var(--line)', borderRadius: '14px', background: formData.inQueue ? '#eef4fd' : '#fffaf3', transition: 'background 0.2s'}}>
-                <input type="checkbox" checked={formData.inQueue} onChange={e => setFormData(prev => ({...prev, inQueue: e.target.checked}))} style={{width:'18px',height:'18px',accentColor:'var(--blue)'}} />
-                <span style={{fontSize: '14px', color: 'var(--ink)'}}><strong>Add to Reading Queue</strong> — keep track of this book on the Reading Ledger.</span>
+            {formData.status !== 'Queue' && (
+              <label className={`checkRow${formData.inQueue ? ' isChecked' : ''}`}>
+                <input type="checkbox" checked={Boolean(formData.inQueue)} onChange={e => setFormData(prev => ({ ...prev, inQueue: e.target.checked }))} />
+                <span><strong>Add to the Reading Queue</strong><span className="fieldHint">Lists this book among what to read next.</span></span>
               </label>
-            </div>
+            )}
 
-            <div className="searchBar" style={{ margin: 0 }}>
-              <label style={{display: 'block', marginBottom: '4px', fontSize: '12px', color: 'var(--muted)'}}>Location</label>
-              <select value={showOtherLocation || (formData.location && !allLocations.includes(formData.location)) ? 'Other...' : (formData.location || '')} onChange={(e) => { if (e.target.value === 'Other...') { setShowOtherLocation(true); if (allLocations.includes(formData.location)) setFormData(prev => ({...prev, location: ''})); } else { setShowOtherLocation(false); setFormData(prev => ({...prev, location: e.target.value})); } }} style={{ width: '100%', border: '1px solid var(--line)', background: '#fffaf6', borderRadius: '999px', padding: '12px 16px', font: 'inherit', color: 'var(--ink)' }}>
-                <option value="">Unassigned / Queue</option>
-                {allLocations.map(loc => loc && <option key={loc} value={loc}>{loc}</option>)}
-                <option value="Other...">Other...</option>
-              </select>
-              {showOtherLocation && <div style={{ marginTop: '10px' }}><input name="location" value={formData.location} onChange={handleChange} placeholder="Enter new location..." autoFocus /></div>}
-            </div>
-
-            <div className="searchBar" style={{ margin: 0 }}>
-              <label style={{display: 'block', marginBottom: '4px', fontSize: '12px', color: 'var(--muted)'}}>Tags (comma separated)</label>
-              <input name="tags" value={formData.tags} onChange={handleChange} placeholder="e.g. First Edition, Signed, Hardcover" />
-            </div>
-
-            <div className="searchBar" style={{ margin: 0 }}>
-              <label style={{display: "block", marginBottom: "4px", fontSize: "12px", color: "var(--muted)"}}>Cover Image URL (optional)</label>
-              <input name="coverUrl" value={formData.coverUrl || ""} onChange={handleChange} placeholder="https://..." />
-            </div>
-
-            <div className="searchBar" style={{ margin: 0 }}>
-              <label style={{display: 'block', marginBottom: '4px', fontSize: '12px', color: 'var(--muted)'}}>Cataloged Date</label>
-              <input name="cataloged" value={formData.cataloged} onChange={handleChange} />
-            </div>
-
-            <div className="form-grid-2col">
-              <div className="searchBar" style={{ margin: 0 }}>
-                <label style={{display: 'block', marginBottom: '4px', fontSize: '12px', color: 'var(--muted)'}}>Current Page</label>
-                <input type="number" name="currentPage" value={formData.currentPage ?? ''} onChange={handleChange} placeholder="e.g. 142" min="0" style={{ width: '100%', border: '1px solid var(--line)', background: '#fffaf6', borderRadius: '999px', padding: '12px 16px', font: 'inherit', color: 'var(--ink)' }} />
+            {isPhysical && (
+              <div className="field">
+                <label className="fieldLabel" htmlFor="book-location">Location <span className="fieldOptional">optional</span></label>
+                <select
+                  id="book-location"
+                  className="textInput"
+                  value={locationIsCustom ? 'Other...' : (formData.location || '')}
+                  onChange={(e) => {
+                    if (e.target.value === 'Other...') {
+                      setShowOtherLocation(true);
+                      if (allLocations.includes(formData.location)) setFormData(prev => ({ ...prev, location: '' }));
+                    } else {
+                      setShowOtherLocation(false);
+                      setFormData(prev => ({ ...prev, location: e.target.value }));
+                    }
+                  }}
+                >
+                  <option value="">Unassigned</option>
+                  {allLocations.map(loc => loc && <option key={loc} value={loc}>{loc}</option>)}
+                  <option value="Other...">A new location</option>
+                </select>
+                {locationIsCustom && (
+                  <input className="textInput" name="location" aria-label="New location name" value={formData.location} onChange={handleChange} placeholder="Name the shelf or room" />
+                )}
               </div>
-              <div className="searchBar" style={{ margin: 0 }}>
-                <label style={{display: 'block', marginBottom: '4px', fontSize: '12px', color: 'var(--muted)'}}>Total Pages</label>
-                <input type="number" name="totalPages" value={formData.totalPages ?? ''} onChange={handleChange} placeholder="e.g. 400" min="1" style={{ width: '100%', border: '1px solid var(--line)', background: '#fffaf6', borderRadius: '999px', padding: '12px 16px', font: 'inherit', color: 'var(--ink)' }} />
+            )}
+          </section>
+
+          <details className="formDetails" open={Boolean(id) || undefined}>
+            <summary>More details</summary>
+            <div className="formDetailsBody">
+              <div className="field">
+                <span className="fieldLabel" id="book-rating-label">Rating</span>
+                <RatingInput labelledBy="book-rating-label" value={formData.rating} onChange={rating => setFormData(prev => ({ ...prev, rating }))} />
+              </div>
+
+              <div className="form-grid-series">
+                <div className="field">
+                  <label className="fieldLabel" htmlFor="book-series">Series</label>
+                  <select
+                    id="book-series"
+                    className="textInput"
+                    value={seriesIsCustom ? 'Other...' : (formData.series || '')}
+                    onChange={(e) => {
+                      if (e.target.value === 'Other...') {
+                        setShowOtherSeries(true);
+                        if (allSeries.includes(formData.series)) setFormData(prev => ({ ...prev, series: '' }));
+                      } else {
+                        setShowOtherSeries(false);
+                        setFormData(prev => ({ ...prev, series: e.target.value }));
+                      }
+                    }}
+                  >
+                    <option value="">None</option>
+                    {allSeries.map(s => <option key={s} value={s}>{s}</option>)}
+                    <option value="Other...">A new series</option>
+                  </select>
+                  {seriesIsCustom && (
+                    <input className="textInput" name="series" aria-label="New series name" value={formData.series} onChange={handleChange} placeholder="Name the series" />
+                  )}
+                </div>
+                <div className="field">
+                  <label className="fieldLabel" htmlFor="book-series-number">Number in series</label>
+                  <input id="book-series-number" className="textInput" name="seriesNumber" inputMode="decimal" value={formData.seriesNumber || ''} onChange={handleChange} />
+                </div>
+              </div>
+
+              <div className="field">
+                <label className="fieldLabel" htmlFor="book-tags">Tags</label>
+                <input id="book-tags" className="textInput" name="tags" value={formData.tags} onChange={handleChange} placeholder="First Edition, Signed, Hardcover" aria-describedby="book-tags-hint" />
+                <span className="fieldHint" id="book-tags-hint">Separate tags with commas.</span>
+              </div>
+
+              <div className="form-grid-2col">
+                <div className="field">
+                  <label className="fieldLabel" htmlFor="book-total-pages">Total pages</label>
+                  <input id="book-total-pages" className="textInput" type="number" inputMode="numeric" name="totalPages" value={formData.totalPages ?? ''} onChange={handleChange} min="1" />
+                </div>
+                <div className="field">
+                  <label className="fieldLabel" htmlFor="book-current-page">Current page</label>
+                  <input id="book-current-page" className="textInput" type="number" inputMode="numeric" name="currentPage" value={formData.currentPage ?? ''} onChange={handleChange} min="0" />
+                </div>
+              </div>
+
+              <div className="form-grid-2col">
+                <div className="field">
+                  <label className="fieldLabel" htmlFor="book-started">Date started</label>
+                  <input id="book-started" className="textInput" type="date" name="startedAt" value={formData.startedAt || ''} onChange={handleChange} />
+                </div>
+                <div className="field">
+                  <label className="fieldLabel" htmlFor="book-finished">Date finished</label>
+                  <input id="book-finished" className="textInput" type="date" name="finishedAt" value={formData.finishedAt || ''} onChange={handleChange} aria-describedby="book-finished-hint" />
+                  <span className="fieldHint" id="book-finished-hint">A finish date adds the book to your Annals.</span>
+                </div>
+              </div>
+
+              <div className="form-grid-2col">
+                <div className="field">
+                  <label className="fieldLabel" htmlFor="book-isbn">ISBN</label>
+                  <input id="book-isbn" className="textInput" name="isbn" inputMode="numeric" value={formData.isbn || ''} onChange={handleChange} />
+                </div>
+                <div className="field">
+                  <label className="fieldLabel" htmlFor="book-cataloged">Cataloged</label>
+                  <input id="book-cataloged" className="textInput" name="cataloged" value={formData.cataloged || ''} onChange={handleChange} />
+                </div>
+              </div>
+
+              <div className="field">
+                <label className="fieldLabel" htmlFor="book-cover">Cover image address</label>
+                <div className="inputWithButton">
+                  <input id="book-cover" className="textInput" type="url" name="coverUrl" value={formData.coverUrl || ''} onChange={handleChange} placeholder="https://" />
+                  <button type="button" className="btn btnQuiet" onClick={handleFetchCover} disabled={fetchingCover}>
+                    {fetchingCover ? 'Searching' : 'Find cover'}
+                  </button>
+                </div>
+              </div>
+
+              <div className="field">
+                <label className="fieldLabel" htmlFor="book-provenance">Provenance and notes</label>
+                <textarea id="book-provenance" className="textInput" name="provenance" value={formData.provenance || ''} onChange={handleChange} />
+              </div>
+              <div className="field">
+                <label className="fieldLabel" htmlFor="book-reading">Reading notes</label>
+                <textarea id="book-reading" className="textInput" name="reading" value={formData.reading || ''} onChange={handleChange} />
+              </div>
+              <div className="field">
+                <label className="fieldLabel" htmlFor="book-ownership">Ownership details</label>
+                <textarea id="book-ownership" className="textInput" name="ownership" value={formData.ownership || ''} onChange={handleChange} />
               </div>
             </div>
+          </details>
 
-            <div className="form-grid-2col">
-              <div className="searchBar" style={{ margin: 0 }}>
-                <label style={{display: 'block', marginBottom: '4px', fontSize: '12px', color: 'var(--muted)'}}>Date Started</label>
-                <input type="date" name="startedAt" value={formData.startedAt || ''} onChange={handleChange} style={{ width: '100%', border: '1px solid var(--line)', background: '#fffaf6', borderRadius: '999px', padding: '12px 16px', font: 'inherit', color: 'var(--ink)' }} />
-              </div>
-              <div className="searchBar" style={{ margin: 0 }}>
-                <label style={{display: 'block', marginBottom: '4px', fontSize: '12px', color: 'var(--muted)'}}>Date Finished</label>
-                <input type="date" name="finishedAt" value={formData.finishedAt || ''} onChange={handleChange} style={{ width: '100%', border: '1px solid var(--line)', background: '#fffaf6', borderRadius: '999px', padding: '12px 16px', font: 'inherit', color: 'var(--ink)' }} />
-              </div>
-            </div>
-          </div>
-
-          <div className="panel" style={{ display: 'grid', gap: '15px' }}>
-            <div>
-              <label style={{display: 'block', marginBottom: '4px', fontSize: '12px', color: 'var(--muted)'}}>Provenance & Notes</label>
-              <textarea name="provenance" value={formData.provenance} onChange={handleChange} style={{ width: '100%', minHeight: '80px', border: '1px solid var(--line)', borderRadius: '12px', background: '#fffefb', padding: '10px', font: 'inherit', color: 'var(--ink)' }} />
-            </div>
-            <div>
-              <label style={{display: 'block', marginBottom: '4px', fontSize: '12px', color: 'var(--muted)'}}>Reading Log</label>
-              <textarea name="reading" value={formData.reading} onChange={handleChange} style={{ width: '100%', minHeight: '80px', border: '1px solid var(--line)', borderRadius: '12px', background: '#fffefb', padding: '10px', font: 'inherit', color: 'var(--ink)' }} />
-            </div>
-            <div>
-              <label style={{display: 'block', marginBottom: '4px', fontSize: '12px', color: 'var(--muted)'}}>Ownership Details</label>
-              <textarea name="ownership" value={formData.ownership} onChange={handleChange} style={{ width: '100%', minHeight: '80px', border: '1px solid var(--line)', borderRadius: '12px', background: '#fffefb', padding: '10px', font: 'inherit', color: 'var(--ink)' }} />
-            </div>
-          </div>
-
-          <div style={{ display: 'flex', gap: '15px', justifyContent: 'flex-end', alignItems: 'center' }}>
-            {id && <button type="button" onClick={handleDelete} className="dangerBtn">Delete Book</button>}
-            <button type="submit" className="primaryBtn">Save Book</button>
+          <div className="formActionsBar">
+            {id && <button type="button" onClick={handleDelete} className="btn btnDangerQuiet">Delete</button>}
+            <button type="submit" className="btn btnPrimary" disabled={saving}>{saving ? 'Saving' : id ? 'Save changes' : 'Add to library'}</button>
           </div>
         </form>
+
+        {!id && (
+          <section className="formSection importSection" aria-labelledby="form-import">
+            <h3 id="form-import">Import many books</h3>
+            <p className="fieldHint">Bring in a Goodreads export, or restore a Benedict Library backup file.</p>
+            <div className="importButtons">
+              <GoodreadsImporter />
+              <JSONImporter />
+            </div>
+          </section>
+        )}
       </div>
     </Shell>
   );
 }
-

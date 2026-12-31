@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { db, auth } from './firebase';
 import { collection, writeBatch, doc } from 'firebase/firestore';
+import { Modal, notify } from './ui';
 
 export default function JSONImporter({ onComplete }) {
   const [importing, setImporting] = useState(false);
@@ -21,7 +22,7 @@ export default function JSONImporter({ onComplete }) {
         const booksArray = JSON.parse(fileContent);
 
         if (!Array.isArray(booksArray)) {
-          alert('Invalid file format. The JSON file must contain an array of books.');
+          notify('That file is not a Benedict Library backup. It should contain a list of books.', 'error');
           setImporting(false);
           setProgress('');
           return;
@@ -31,7 +32,7 @@ export default function JSONImporter({ onComplete }) {
 
         const currentUser = auth.currentUser;
         if (!currentUser) {
-          alert('You must be logged in to import books.');
+          notify('Log in before importing books.', 'error');
           setImporting(false);
           setProgress('');
           return;
@@ -81,7 +82,7 @@ export default function JSONImporter({ onComplete }) {
 
         setProgress(`Importing ${booksToSave.length} books...`);
 
-        const CHUNK_SIZE = 500;
+        const CHUNK_SIZE = 400;
         let count = 0;
         for (let i = 0; i < booksToSave.length; i += CHUNK_SIZE) {
           const chunk = booksToSave.slice(i, i + CHUNK_SIZE);
@@ -95,11 +96,11 @@ export default function JSONImporter({ onComplete }) {
           setProgress(`Saved ${count} of ${booksToSave.length} books...`);
         }
 
-        alert(`Successfully imported ${booksToSave.length} books into your personal library!`);
+        notify(`Imported ${booksToSave.length} ${booksToSave.length === 1 ? 'book' : 'books'}.`, 'success');
         if (onComplete) onComplete();
       } catch (err) {
         console.error(err);
-        alert('Error parsing JSON backup file. Make sure it is a valid Benedict Library export.');
+        notify('That file could not be imported. Make sure it is a Benedict Library backup.', 'error');
       } finally {
         setImporting(false);
         setProgress('');
@@ -107,7 +108,7 @@ export default function JSONImporter({ onComplete }) {
     };
 
     reader.onerror = () => {
-      alert('Error reading file.');
+      notify('The file could not be read.', 'error');
       setImporting(false);
       setProgress('');
     };
@@ -116,84 +117,32 @@ export default function JSONImporter({ onComplete }) {
   };
 
   return (
-    <div style={{ display: 'inline-block' }}>
-      <button 
-        type="button" 
-        className="primaryBtn" 
-        style={{ background: 'var(--blue)', cursor: importing ? 'wait' : 'pointer' }}
-        onClick={() => setShowModal(true)}
-        disabled={importing}
-      >
-        {importing ? progress : 'Import JSON Backup'}
+    <>
+      <button type="button" className="btn btnQuiet" onClick={() => setShowModal(true)} disabled={importing}>
+        {importing ? progress : 'Restore a backup'}
       </button>
 
       {showModal && (
-        <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'rgba(0,0,0,0.7)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px' }}>
-          <div style={{ background: 'var(--cream)', border: '8px double var(--line)', maxWidth: '420px', width: '100%', padding: '24px', position: 'relative', boxShadow: '0 20px 40px rgba(0,0,0,0.4)', borderRadius: '4px', fontFamily: 'Cormorant Garamond, serif', color: 'var(--ink)' }}>
-            <button 
-              style={{ position: 'absolute', top: '10px', right: '14px', background: 'transparent', border: 'none', fontSize: '24px', cursor: 'pointer', color: 'var(--muted)', fontFamily: 'inherit' }} 
-              onClick={() => setShowModal(false)}
-            >
-              ×
-            </button>
-            <h3 style={{ fontSize: '24px', margin: '0 0 12px 0', borderBottom: '1px solid var(--line)', paddingBottom: '6px', color: 'var(--blue)' }}>JSON Import Settings</h3>
-            
-            <p style={{ fontSize: '14px', fontFamily: 'Inter, sans-serif', lineHeight: '1.4', margin: '14px 0', color: 'var(--ink)' }}>
-              Choose a valid <strong>Benedict Library JSON export</strong> file. The books will be added to your account's personal library.
-            </p>
-
-            <div style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end', marginTop: '20px', flexWrap: 'wrap', alignItems: 'center' }}>
-              <button 
-                type="button" 
-                onClick={() => setShowModal(false)}
-                style={{ 
-                  cursor: 'pointer', 
-                  fontSize: '12px', 
-                  padding: '6px 14px', 
-                  margin: 0, 
-                  borderRadius: '999px', 
-                  fontWeight: 'bold', 
-                  background: 'var(--muted)', 
-                  color: '#ffffff', 
-                  border: 'none',
-                  boxShadow: '0 2px 6px rgba(0,0,0,0.15)'
+        <Modal title="Restore a backup" onClose={() => setShowModal(false)}>
+          <p className="dialogMessage">Choose a Benedict Library backup file (JSON). Its books are added to your library; nothing already there is changed.</p>
+          <div className="dialogActions">
+            <button type="button" className="btn btnQuiet" onClick={() => setShowModal(false)}>Cancel</button>
+            <label className="btn btnPrimary fileButton">
+              Choose backup file
+              <input
+                type="file"
+                accept=".json,application/json"
+                className="srOnly"
+                onChange={(e) => {
+                  handleFileChange(e);
+                  setShowModal(false);
                 }}
-              >
-                Cancel
-              </button>
-              
-              <label 
-                style={{ 
-                  cursor: 'pointer', 
-                  fontSize: '12px', 
-                  padding: '6px 14px', 
-                  margin: 0, 
-                  borderRadius: '999px', 
-                  fontWeight: 'bold', 
-                  background: 'var(--blue)', 
-                  color: '#ffffff', 
-                  border: 'none', 
-                  display: 'inline-flex', 
-                  alignItems: 'center',
-                  boxShadow: '0 2px 6px rgba(0,0,0,0.15)'
-                }}
-              >
-                Choose JSON File
-                <input 
-                  type="file" 
-                  accept=".json" 
-                  style={{ display: 'none' }} 
-                  onChange={(e) => {
-                    handleFileChange(e);
-                    setShowModal(false);
-                  }}
-                  disabled={importing}
-                />
-              </label>
-            </div>
+                disabled={importing}
+              />
+            </label>
           </div>
-        </div>
+        </Modal>
       )}
-    </div>
+    </>
   );
 }

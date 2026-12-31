@@ -37,58 +37,18 @@ export default class ErrorBoundary extends React.Component {
   render() {
     if (this.state.hasError) {
       return (
-        <div style={{
-          minHeight: '100vh',
-          backgroundColor: '#fbf9f4',
-          color: '#2b241e',
-          fontFamily: 'Inter, sans-serif',
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          justifyContent: 'center',
-          padding: '24px',
-          textAlign: 'center'
-        }}>
-          <h1 style={{ fontFamily: 'Cormorant Garamond, serif', fontSize: '36px', color: '#2f3d5a', marginBottom: '12px' }}>
-            Benedict Library
-          </h1>
-          <p style={{ color: '#71645a', fontSize: '15px', maxWidth: '400px', marginBottom: '24px' }}>
-            An unexpected error occurred while loading the library scriptorium.
-          </p>
-          <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', justifyContent: 'center' }}>
-            <button
-              onClick={() => window.location.reload()}
-              style={{
-                backgroundColor: '#2f3d5a',
-                color: '#ffffff',
-                border: 'none',
-                borderRadius: '999px',
-                padding: '12px 24px',
-                fontWeight: 'bold',
-                cursor: 'pointer'
-              }}
-            >
-              Reload Scriptorium
-            </button>
-            <button
-              onClick={this.handleClearCache}
-              style={{
-                backgroundColor: 'transparent',
-                color: '#a05252',
-                border: '1px solid #a05252',
-                borderRadius: '999px',
-                padding: '12px 24px',
-                fontWeight: 'bold',
-                cursor: 'pointer'
-              }}
-            >
-              Clear Cache & Reset
-            </button>
+        <div className="loadingScreen errorScreen" role="alert">
+          <h1 className="loadingTitle">Benedict Library</h1>
+          <p className="errorScreenText">Something went wrong and this page could not be shown. Your books are safe.</p>
+          <div className="errorScreenActions">
+            <button type="button" className="btn btnPrimary" onClick={() => window.location.reload()}>Reload</button>
+            <button type="button" className="btn btnQuiet" onClick={this.handleClearCache}>Reset this device and reload</button>
           </div>
+          <p className="fieldHint errorScreenText">Resetting clears saved settings and offline files on this device only.</p>
           {this.state.error && (
-            <details style={{ marginTop: '30px', textAlign: 'left', maxWidth: '500px', fontSize: '11px', color: '#888' }}>
-              <summary style={{ cursor: 'pointer' }}>Technical details</summary>
-              <pre style={{ whiteSpace: 'pre-wrap', marginTop: '8px' }}>{this.state.error.toString()}</pre>
+            <details className="errorScreenDetails">
+              <summary>Technical details</summary>
+              <pre>{this.state.error.toString()}</pre>
             </details>
           )}
         </div>

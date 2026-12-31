@@ -9,6 +9,8 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@fontsource/cormorant-garamond": "^6.0.2",
+    "@fontsource/inter": "^6.0.2",
     "firebase": "^10.8.1",
     "html5-qrcode": "^2.3.8",
     "react": "^18.2.0",
