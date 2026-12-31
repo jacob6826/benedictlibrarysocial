@@ -821,7 +821,7 @@ body.dark-mode {
   --bg: #141619;
   --ink: #e2e4e9;
   --muted: #8a92a3;
-  --blue: #cc9466; /* Warm copper accent in dark mode */
+  --blue: #ded0bc; /* Parchment accent: the light mode plaque colour */
   --line: #2d3139;
   --cream: #1b1e22;
   background: linear-gradient(180deg, #101214 0%, #141619 100%) !important;
@@ -849,7 +849,7 @@ body.dark-mode .plaque p {
   color: #e2e4e9 !important;
 }
 body.dark-mode .plaque h3 {
-  color: #cc9466 !important;
+  color: #ded0bc !important;
 }
 body.dark-mode .bookCard {
   background: #181b1f !important;
@@ -858,7 +858,7 @@ body.dark-mode .bookCard {
 body.dark-mode .tags span {
   background: #1a1e24 !important;
   border-color: #2b3342 !important;
-  color: #cc9466 !important;
+  color: #ded0bc !important;
 }
 body.dark-mode .primaryBtn,
 body.dark-mode a.backLink {
@@ -867,11 +867,11 @@ body.dark-mode a.backLink {
 }
 body.dark-mode .primaryBtn:hover,
 body.dark-mode a.backLink:hover {
-  background: #dcab82 !important;
-  box-shadow: 0 0 12px rgba(180, 125, 80, 0.3) !important;
+  background: #e9dcc8 !important;
+  box-shadow: 0 0 12px rgba(222, 208, 188, 0.3) !important;
 }
 body.dark-mode .backLink {
-  color: #cc9466 !important;
+  color: #ded0bc !important;
 }
 body.dark-mode input, 
 body.dark-mode textarea, 
@@ -884,20 +884,20 @@ body.dark-mode input:focus,
 body.dark-mode textarea:focus, 
 body.dark-mode select:focus {
   border-color: var(--blue) !important;
-  box-shadow: 0 0 0 3px rgba(180, 125, 80, 0.2) !important;
+  box-shadow: 0 0 0 3px rgba(222, 208, 188, 0.2) !important;
 }
 body.dark-mode .titleRow h1 {
-  color: #cc9466 !important;
-  background: linear-gradient(135deg, #ecc9a4 0%, #ad7446 50%, #ecc9a4 100%) !important;
+  color: #ded0bc !important;
+  background: linear-gradient(135deg, #e9dcc8 0%, #c7b8a4 50%, #e9dcc8 100%) !important;
   -webkit-background-clip: text !important;
   -webkit-text-fill-color: transparent !important;
-  text-shadow: 0px 2px 10px rgba(180, 125, 80, 0.25) !important;
+  text-shadow: 0px 2px 10px rgba(222, 208, 188, 0.25) !important;
   padding-bottom: 8px !important;
   margin-bottom: -8px !important;
 }
 
 body.dark-mode .studyKicker {
-  color: #cc9466 !important;
+  color: #ded0bc !important;
 }
 
 body.dark-mode .footerLinks {
@@ -909,15 +909,15 @@ body.dark-mode .footerLinks a {
 }
 
 body.dark-mode .footerLinks a:hover {
-  color: #cc9466 !important;
+  color: #ded0bc !important;
 }
 
 body.dark-mode .count {
-  color: #cc9466 !important;
+  color: #ded0bc !important;
 }
 
 body.dark-mode .kicker {
-  color: #cc9466 !important;
+  color: #ded0bc !important;
 }
 
 body.dark-mode .hero h2 {
@@ -941,14 +941,14 @@ body.dark-mode .progressBarBg {
   border-color: #2d3139 !important;
 }
 body.dark-mode .progressBarFill {
-  background: linear-gradient(90deg, #ad7446, #cc9466) !important;
+  background: linear-gradient(90deg, #c7b8a4, #ded0bc) !important;
 }
 
 body.dark-mode .deskReflections {
   border-top-color: #2d3139 !important;
 }
 body.dark-mode .reflectionTitle {
-  color: #cc9466 !important;
+  color: #ded0bc !important;
 }
 body.dark-mode .reflectionText {
   color: #a69586 !important;
@@ -1277,23 +1277,23 @@ body {
    ========================================================================== */
 
 body.dark-mode {
-  --title: #e0b891;
+  --title: #e9dcc8;
   --surface: #1b1e23;
   --surface-raised: #20242a;
   --chip: #1a1e24;
   --chip-line: #2b3342;
-  --chip-ink: #cc9466;
+  --chip-ink: #ded0bc;
   --line-strong: #3b4456;
   --gold-ink: #c9b48f;
   --danger-ink: #e59c9c;
   --success-ink: #86c58e;
   --on-blue: #10141b;
-  --focus: #f0d2b0;
+  --focus: #f3eadc;
   --chart-ebook: #7f93b8;
   --chart-audio: #93ad96;
-  --tint-blue: #2a231d;
-  --tint-blue-line: #503f30;
-  --tint-blue-ink: #e0b891;
+  --tint-blue: #262420;
+  --tint-blue-line: #4a443a;
+  --tint-blue-ink: #e9dcc8;
   --shadow-card: 0 8px 20px rgba(0, 0, 0, .4);
 }
 
