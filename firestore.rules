@@ -1,69 +1,157 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    
-    // Helper function to generate friendship ID
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    // The signed-in account's own email, as verified by Firebase Auth (never client-supplied).
+    function myEmail() {
+      return request.auth.token.email.lower();
+    }
+
+    // Friendship documents are always stored at "<smaller uid>_<larger uid>".
     function getFriendshipId(uid1, uid2) {
       return uid1 < uid2 ? uid1 + '_' + uid2 : uid2 + '_' + uid1;
     }
 
-    // Helper to check if viewers are accepted friends
     function isAcceptedFriend(viewerId, ownerId) {
       let friendshipId = getFriendshipId(viewerId, ownerId);
       return exists(/databases/$(database)/documents/friendships/$(friendshipId)) &&
              get(/databases/$(database)/documents/friendships/$(friendshipId)).data.status == 'accepted';
     }
 
-    // Helper to check if viewers are accepted friends and have category permission enabled
+    // Accepted friend AND the owner has switched this sharing category on.
     function hasFriendPermission(viewerId, ownerId, category) {
       let friendshipId = getFriendshipId(viewerId, ownerId);
-      return exists(/databases/$(database)/documents/friendships/$(friendshipId)) &&
-             get(/databases/$(database)/documents/friendships/$(friendshipId)).data.status == 'accepted' &&
-             get(/databases/$(database)/documents/friendships/$(friendshipId)).data.permissions[ownerId][category] == true;
+      return isAcceptedFriend(viewerId, ownerId) &&
+             get(/databases/$(database)/documents/friendships/$(friendshipId)).data
+               .get('permissions', {}).get(ownerId, {}).get(category, false) == true;
     }
 
-    // Directory mapping of user emails (discovery)
+    // Accepted friend AND the owner still shares at least one category.
+    // Turning every switch off therefore cuts a friend off from the books entirely.
+    // (Books are one document each, so the split between categories is applied by the app.)
+    function sharesAnything(viewerId, ownerId) {
+      let friendshipId = getFriendshipId(viewerId, ownerId);
+      let p = get(/databases/$(database)/documents/friendships/$(friendshipId)).data
+                .get('permissions', {}).get(ownerId, {});
+      return isAcceptedFriend(viewerId, ownerId) && (
+        p.get('desk', false) == true ||
+        p.get('stacks', false) == true ||
+        p.get('archives', false) == true ||
+        p.get('challenge', false) == true ||
+        p.get('annals', false) == true ||
+        p.get('commonplace', false) == true ||
+        p.get('wishlist', false) == true
+      );
+    }
+
+    // Private account record. Nobody can list accounts or read someone else's record.
     match /users/{userId} {
-      allow read: if request.auth != null;
-      allow write: if request.auth != null && request.auth.uid == userId;
+      allow get: if signedIn() && request.auth.uid == userId;
+      allow list: if false;
+      allow create, update: if signedIn() && request.auth.uid == userId &&
+                               request.resource.data.email == myEmail();
+      allow delete: if false;
+    }
+
+    // Email -> uid lookup used to send a friend request.
+    // You can only look up an address you already know exactly; the directory cannot be listed.
+    match /userDirectory/{email} {
+      allow get: if signedIn();
+      allow list: if false;
+      allow create, update: if signedIn() &&
+                               email == myEmail() &&
+                               request.resource.data.keys().hasOnly(['uid']) &&
+                               request.resource.data.uid == request.auth.uid;
+      allow delete: if signedIn() && resource.data.uid == request.auth.uid;
     }
 
     // Settings (challenge goals)
     match /users/{userId}/settings/{settingId} {
-      allow write: if request.auth != null && request.auth.uid == userId;
-      allow read: if request.auth != null && (
-        request.auth.uid == userId || isAcceptedFriend(request.auth.uid, userId)
-      );
+      allow read, write: if signedIn() && request.auth.uid == userId;
+      allow get: if signedIn() && settingId == 'challenge' &&
+                    hasFriendPermission(request.auth.uid, userId, 'challenge');
     }
 
-    // Friendship invites and metadata
+    // Friend requests and sharing settings
     match /friendships/{friendshipId} {
-      allow read: if request.auth != null && (
+
+      function isParticipant(data) {
+        return request.auth.uid == data.uid1 ||
+               request.auth.uid == data.uid2 ||
+               (data.users != null && request.auth.uid in data.users);
+      }
+
+      // A new friendship must be a pending request sent by the signed-in user,
+      // stored under the canonical id, with truthful email addresses on both sides.
+      function isValidRequest(data) {
+        return data.keys().hasOnly(['users', 'emails', 'uid1', 'uid2', 'email1', 'email2', 'status', 'permissions', 'aliases']) &&
+               data.uid1 < data.uid2 &&
+               friendshipId == data.uid1 + '_' + data.uid2 &&
+               data.users == [data.uid1, data.uid2] &&
+               (
+                 (request.auth.uid == data.uid1 &&
+                  data.status == 'pending_uid1_sent' &&
+                  data.email1 == myEmail() &&
+                  get(/databases/$(database)/documents/users/$(data.uid2)).data.email == data.email2)
+                 ||
+                 (request.auth.uid == data.uid2 &&
+                  data.status == 'pending_uid2_sent' &&
+                  data.email2 == myEmail() &&
+                  get(/databases/$(database)/documents/users/$(data.uid1)).data.email == data.email1)
+               );
+      }
+
+      // Status may stay as it is, or move from pending to accepted, and only the
+      // person who RECEIVED the request can accept it.
+      function isValidStatusChange() {
+        return request.resource.data.status == resource.data.status ||
+               (request.resource.data.status == 'accepted' && (
+                 (resource.data.status == 'pending_uid1_sent' && request.auth.uid == resource.data.uid2) ||
+                 (resource.data.status == 'pending_uid2_sent' && request.auth.uid == resource.data.uid1)
+               ));
+      }
+
+      // Within a per-user map (permissions, aliases) you may only change your own entry.
+      function onlyOwnEntryChanged(field) {
+        return request.resource.data.get(field, {})
+                 .diff(resource.data.get(field, {}))
+                 .affectedKeys().hasOnly([request.auth.uid]);
+      }
+
+      allow read: if signedIn() && (
         resource == null ||
-        request.auth.uid == resource.data.uid1 || 
+        request.auth.uid == resource.data.uid1 ||
         request.auth.uid == resource.data.uid2 ||
         (resource.data.users != null && request.auth.uid in resource.data.users)
       );
-      allow create: if request.auth != null && (
-        request.auth.uid == request.resource.data.uid1 || 
-        request.auth.uid == request.resource.data.uid2 ||
-        (request.resource.data.users != null && request.auth.uid in request.resource.data.users)
-      );
-      allow update, delete: if request.auth != null && (
-        request.auth.uid == resource.data.uid1 || 
-        request.auth.uid == resource.data.uid2 ||
-        (resource.data.users != null && request.auth.uid in resource.data.users)
-      );
+
+      allow create: if signedIn() && isValidRequest(request.resource.data);
+
+      allow update: if signedIn() &&
+                       isParticipant(resource.data) &&
+                       request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'permissions', 'aliases']) &&
+                       isValidStatusChange() &&
+                       onlyOwnEntryChanged('permissions') &&
+                       onlyOwnEntryChanged('aliases');
+
+      allow delete: if signedIn() && isParticipant(resource.data);
     }
 
     // Books catalog
     match /books/{bookId} {
-      // Owner has full read/write permissions
-      allow read, update, delete: if request.auth != null && resource.data.userId == request.auth.uid;
-      allow create: if request.auth != null && request.resource.data.userId == request.auth.uid;
+      // The owner has full control, but a book can never be handed to another account.
+      allow read, delete: if signedIn() && resource.data.userId == request.auth.uid;
+      allow create: if signedIn() && request.resource.data.userId == request.auth.uid;
+      allow update: if signedIn() &&
+                       resource.data.userId == request.auth.uid &&
+                       request.resource.data.userId == request.auth.uid;
 
-      // Friends can read books if accepted
-      allow read: if request.auth != null && isAcceptedFriend(request.auth.uid, resource.data.userId);
+      // Accepted friends can read, as long as the owner shares at least one category with them.
+      allow read: if signedIn() && sharesAnything(request.auth.uid, resource.data.userId);
     }
   }
 }
