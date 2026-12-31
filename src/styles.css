@@ -3138,6 +3138,58 @@ select.textInput {
 body:has(.formActionsBar) .toastStack {
   bottom: calc(max(16px, env(safe-area-inset-bottom)) + 64px);
 }
+/* The desk: one book, or two side by side */
+.deskBook {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 100%;
+  min-width: 0;
+}
+.deskPair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  width: 100%;
+}
+.deskPair > .deskBook {
+  padding: 0 28px;
+}
+.deskPair > .deskBook + .deskBook {
+  border-left: 1px dashed var(--chip-line);
+}
+.deskBook.isPaired .deskContainer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+}
+.deskBook.isPaired .deskLeftCol {
+  justify-self: auto;
+  max-width: 100%;
+}
+.deskBook.isPaired .deskRightCol {
+  justify-self: auto;
+  width: 100%;
+  max-width: 340px;
+}
+.deskBook.isPaired .deskPageForm,
+.deskBook.isPaired .deskActions {
+  justify-content: center;
+}
+@media (max-width: 800px) {
+  .deskPair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .deskPair > .deskBook {
+    padding: 0;
+  }
+  .deskPair > .deskBook + .deskBook {
+    border-left: 0;
+    border-top: 1px dashed var(--chip-line);
+    margin-top: 22px;
+    padding-top: 22px;
+  }
+}
 .alsoReading {
   margin: 0;
   font-size: 14px;

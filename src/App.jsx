@@ -30,142 +30,103 @@ export { formatDate }
 const BookContext = React.createContext({ stacks:[], archives:[], departures:[], queue:[], recent:[], allBooks:[], challengeGoal: 20, challengeGoalLoading: true });
 export function useLibrary() { return React.useContext(BookContext); }
 
-function Home() { 
-  const { stacks, archives, departures, queue, recent, allBooks, challengeGoal } = useLibrary();
-  // The desk shows the most recently started book; any others in progress are listed beneath it.
-  const inProgress = allBooks.filter(b => b.status === 'Currently Reading').sort((a, b) => dateValue(b.startedAt) - dateValue(a.startedAt));
-  const currentlyReading = inProgress[0];
-  const alsoReading = inProgress.slice(1);
-  const annals = allBooks.filter(b => b.finishedAt).sort((a,b) => dateValue(b.finishedAt) - dateValue(a.finishedAt)).slice(0, 8);
-  const homeAnnalsGrouped = annals.reduce((acc, b) => { const y = yearOf(b.finishedAt); acc[y] = acc[y] || []; acc[y].push(b); return acc; }, {});
-  const onLoan = stacks.filter(b => b.status === 'On Loan');
-  const recentDepartures = [...departures].sort((a,b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0)).slice(0, 3);
-  
+// How many books the desk shows in full. Any others in progress are listed beneath as links.
+const DESK_SLOTS = 2;
+
+// Picks the books for the desk: the most recently started ones, shown in the order they were started
+// so a book keeps its place when a second one joins it. Copies of the same title count once.
+function deskBooks(books) {
+  const byRecent = books
+    .filter(b => b.status === 'Currently Reading')
+    .sort((a, b) => (dateValue(b.startedAt) - dateValue(a.startedAt)) || String(a.title || '').localeCompare(String(b.title || '')));
+  const seen = new Set();
+  const unique = byRecent.filter(b => {
+    const key = String(b.title || '').trim().toLowerCase() || b.id;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+  return { onDesk: unique.slice(0, DESK_SLOTS).reverse(), alsoReading: unique.slice(DESK_SLOTS) };
+}
+
+// One book on the desk: cover, title, progress, page update and its latest reflections.
+function DeskBook({ book, allBooks, paired }) {
   const [quickPage, setQuickPage] = React.useState('');
   const [isEditingPage, setIsEditingPage] = React.useState(false);
 
+  // Copies of the same title (say a hardback and an ebook) share page count, series and progress.
+  const sameTitleBooks = allBooks.filter(b => b.title === book.title);
+  const bookWithTotal = sameTitleBooks.find(b => parseInt(b.totalPages, 10) > 0);
+  const bookWithSeries = sameTitleBooks.find(b => b.series && b.series.trim());
+  const displayTotalPages = bookWithTotal ? bookWithTotal.totalPages : (book.totalPages || '');
+  const displayCurrentPage = book.currentPage || '';
+  const displaySeries = bookWithSeries ? bookWithSeries.series : (book.series || '');
+  const displaySeriesNumber = bookWithSeries ? bookWithSeries.seriesNumber : (book.seriesNumber || '');
+  const cur = parseInt(displayCurrentPage, 10) || 0;
+  const tot = parseInt(displayTotalPages, 10) || 0;
+  const hasProgress = tot > 0;
+  const progressPct = hasProgress ? Math.min(100, Math.max(0, Math.round((cur / tot) * 1000) / 10)) : 0;
+
+  const recentSessions = Array.isArray(book.readingSessions)
+    ? [...book.readingSessions].sort((a, b) => dateValue(b.date) - dateValue(a.date)).slice(0, 2)
+    : [];
+
+  const closeEditor = () => { setQuickPage(''); setIsEditingPage(false); };
+
+  const commit = async (fields) => {
+    // Update every copy of the title so they stay in step
+    const batch = writeBatch(db);
+    sameTitleBooks.forEach(b => batch.update(doc(db, 'books', b.id), fields));
+    try {
+      await batch.commit();
+      closeEditor();
+    } catch (err) {
+      console.error(err);
+      notify('That could not be saved. Please try again.', 'error');
+    }
+  };
+
   const handleQuickPageUpdate = async (e) => {
     e.preventDefault();
-    if (!currentlyReading || !currentlyReading.id || !quickPage.toString().trim()) return;
+    if (!book.id || !quickPage.toString().trim()) return;
     const newPage = parseInt(quickPage, 10);
     if (isNaN(newPage) || newPage < 0) return notify('Enter a valid page number.', 'error');
 
-    // Find the total pages from any book copy with the same title
-    const sameTitleBooks = allBooks.filter(b => b.title === currentlyReading.title);
-    const bookWithTotal = sameTitleBooks.find(b => parseInt(b.totalPages, 10) > 0);
-    const totalP = bookWithTotal ? parseInt(bookWithTotal.totalPages, 10) : (parseInt(currentlyReading.totalPages, 10) || 0);
-
-    const updatedFields = {
-      currentPage: newPage
-    };
-
-    let markFinished = false;
-    if (totalP > 0 && newPage >= totalP) {
-      const confirmCompletion = await confirmDialog({ title: 'Mark as finished?', message: `You reached page ${newPage} of ${totalP} in "${currentlyReading.title}".`, confirmLabel: 'Mark finished', cancelLabel: 'Not yet' });
+    const fields = { currentPage: newPage };
+    if (tot > 0 && newPage >= tot) {
+      const confirmCompletion = await confirmDialog({ title: 'Mark as finished?', message: `You reached page ${newPage} of ${tot} in "${book.title}".`, confirmLabel: 'Mark finished', cancelLabel: 'Not yet' });
       if (confirmCompletion) {
-        markFinished = true;
-        updatedFields.status = 'Owned';
-        updatedFields.inQueue = false;
-        updatedFields.finishedAt = todayISO();
-      }
-    }
-
-    // Update all book copies with the same title to keep them perfectly in sync
-    const batch = writeBatch(db);
-    sameTitleBooks.forEach(b => {
-      const fields = { currentPage: newPage };
-      if (markFinished) {
         fields.status = 'Owned';
         fields.inQueue = false;
         fields.finishedAt = todayISO();
       }
-      batch.update(doc(db, 'books', b.id), fields);
-    });
-    await batch.commit();
-
-    setQuickPage('');
-    setIsEditingPage(false);
-  };
-
-  const handleFinishCurrentlyReading = async () => {
-    if (!currentlyReading) return;
-    const confirmCompletion = await confirmDialog({ title: 'Mark as finished?', message: `"${currentlyReading.title}" will move from the desk to your Annals.`, confirmLabel: 'Mark finished' });
-    if (!confirmCompletion) return;
-
-    const batch = writeBatch(db);
-    const sameTitleBooks = allBooks.filter(b => b.title === currentlyReading.title);
-    
-    // Find the total pages from any book copy with the same title to set the current page to the end
-    const bookWithTotal = sameTitleBooks.find(b => parseInt(b.totalPages, 10) > 0);
-    const totalP = bookWithTotal ? bookWithTotal.totalPages : (currentlyReading.totalPages || '');
-
-    sameTitleBooks.forEach(b => {
-      const fields = {
-        status: 'Owned',
-        inQueue: false,
-        finishedAt: todayISO()
-      };
-      if (totalP) {
-        fields.currentPage = totalP;
-      }
-      batch.update(doc(db, 'books', b.id), fields);
-    });
-    await batch.commit();
-    setQuickPage('');
-    setIsEditingPage(false);
-  };
-
-  let progressPct = 0;
-  let hasProgress = false;
-  let displayTotalPages = '';
-  let displayCurrentPage = '';
-  let displaySeries = '';
-  let displaySeriesNumber = '';
-
-  if (currentlyReading) {
-    const sameTitleBooks = allBooks.filter(b => b.title === currentlyReading.title);
-    const bookWithTotal = sameTitleBooks.find(b => parseInt(b.totalPages, 10) > 0);
-    const bookWithSeries = sameTitleBooks.find(b => b.series && b.series.trim());
-    
-    displayTotalPages = bookWithTotal ? bookWithTotal.totalPages : (currentlyReading.totalPages || '');
-    displayCurrentPage = currentlyReading.currentPage || '';
-    displaySeries = bookWithSeries ? bookWithSeries.series : (currentlyReading.series || '');
-    displaySeriesNumber = bookWithSeries ? bookWithSeries.seriesNumber : (currentlyReading.seriesNumber || '');
-
-    const cur = parseInt(displayCurrentPage, 10) || 0;
-    const tot = parseInt(displayTotalPages, 10) || 0;
-    if (tot > 0) {
-      progressPct = Math.min(100, Math.max(0, Math.round((cur / tot) * 1000) / 10));
-      hasProgress = true;
     }
-  }
+    await commit(fields);
+  };
 
-  const recentSessions = currentlyReading && Array.isArray(currentlyReading.readingSessions)
-    ? [...currentlyReading.readingSessions].sort((a,b) => dateValue(b.date) - dateValue(a.date)).slice(0, 2)
-    : [];
+  const handleFinish = async () => {
+    const confirmCompletion = await confirmDialog({ title: 'Mark as finished?', message: `"${book.title}" will move from the desk to your Annals.`, confirmLabel: 'Mark finished' });
+    if (!confirmCompletion) return;
+    const fields = { status: 'Owned', inQueue: false, finishedAt: todayISO() };
+    if (displayTotalPages) fields.currentPage = displayTotalPages;
+    await commit(fields);
+  };
 
-  return (<Shell>
-  <section className="panel" style={{ display: 'flex', flexDirection: 'column', gap: '16px', padding: '24px 20px', width: '100%' }}>
-    <div style={{ textAlign: 'center', width: '100%' }}>
-      <div className="kicker" style={{ textAlign: 'center', margin: '0 0 4px 0' }}>On the Desk</div>
-    </div>
-    
-    {!currentlyReading ? (
-      <div style={{ textAlign: 'center', color: 'var(--muted)', fontStyle: 'italic' }}>Nothing currently on the desk</div>
-    ) : (
+  return (
+    <article className={`deskBook${paired ? ' isPaired' : ''}`} aria-label={book.title}>
       <div className="deskContainer">
-        
+
         {/* Left Column: Book cover, name, Series (optional) & Author */}
         <div className="deskLeftCol">
-          <BookCover label={currentlyReading.title} coverUrl={currentlyReading.coverUrl} />
+          <BookCover label={book.title} coverUrl={book.coverUrl} />
           <div className="deskLeftColText">
-            <h2 style={{ fontSize: '28px', margin: '0 0 4px 0', fontWeight: 'bold', fontFamily: 'var(--font-display)', color: 'var(--ink)', lineHeight: '1.15' }}>{currentlyReading.title}</h2>
+            <h2 style={{ fontSize: paired ? '24px' : '28px', margin: '0 0 4px 0', fontWeight: 'bold', fontFamily: 'var(--font-display)', color: 'var(--ink)', lineHeight: '1.15' }}>{book.title}</h2>
             {displaySeries && (
               <div style={{ fontSize: '13px', color: 'var(--blue)', fontStyle: 'italic', margin: '2px 0 4px 0' }}>
                 <strong>{displaySeries}</strong>{displaySeriesNumber ? ` · Book ${displaySeriesNumber}` : ''}
               </div>
             )}
-            <div className="author" style={{ fontSize: '13px', color: 'var(--muted)', marginTop: '4px' }}>{currentlyReading.author}</div>
+            <div className="author" style={{ fontSize: '13px', color: 'var(--muted)', marginTop: '4px' }}>{book.author}</div>
           </div>
         </div>
 
@@ -173,9 +134,9 @@ function Home() {
         <div className="deskRightCol">
           {isEditingPage ? (
             <form onSubmit={handleQuickPageUpdate} className="deskPageForm">
-              <label htmlFor="desk-page" className="srOnly">Current page</label>
+              <label htmlFor={`desk-page-${book.id}`} className="srOnly">Current page</label>
               <input
-                id="desk-page"
+                id={`desk-page-${book.id}`}
                 type="number"
                 inputMode="numeric"
                 className="textInput deskPageInput"
@@ -187,7 +148,7 @@ function Home() {
                 autoFocus
               />
               <button type="submit" className="btn btnPrimary btnSmall">Save</button>
-              <button type="button" onClick={handleFinishCurrentlyReading} className="btn btnQuiet btnSmall">Finished</button>
+              <button type="button" onClick={handleFinish} className="btn btnQuiet btnSmall">Finished</button>
               <button type="button" onClick={() => { setIsEditingPage(false); setQuickPage(''); }} className="btn btnQuiet btnSmall">Cancel</button>
             </form>
           ) : (
@@ -199,7 +160,7 @@ function Home() {
                       <span>Page <strong>{displayCurrentPage || 0}</strong> of <strong>{displayTotalPages}</strong></span>
                       <strong style={{ color: 'var(--blue)' }}>{progressPct}%</strong>
                     </div>
-                    <div className="progressBarBg" style={{ height: '6px', borderRadius: '3px', overflow: 'hidden' }} role="progressbar" aria-label="Reading progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progressPct)}>
+                    <div className="progressBarBg" style={{ height: '6px', borderRadius: '3px', overflow: 'hidden' }} role="progressbar" aria-label={`Reading progress for ${book.title}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progressPct)}>
                       <div className="progressBarFill" style={{ width: `${progressPct}%`, height: '100%', transition: 'width 0.4s ease' }} />
                     </div>
                   </>
@@ -220,12 +181,51 @@ function Home() {
                 >
                   Update page
                 </button>
-                <Link to={`/book/${currentlyReading.id}`} state={{ from: '/' }} className="btn btnQuiet btnSmall">Open book</Link>
+                <Link to={`/book/${book.id}`} state={{ from: '/' }} className="btn btnQuiet btnSmall">Open book</Link>
               </div>
             </>
           )}
         </div>
 
+      </div>
+
+      {recentSessions.length > 0 && (
+        <div className="deskReflections" style={{ paddingTop: '12px', width: '100%', maxWidth: '800px', margin: '8px auto 0 auto', textAlign: 'left' }}>
+          <div className="reflectionTitle" style={{ fontSize: '12px', textTransform: 'uppercase', letterSpacing: '1.2px', marginBottom: '8px', fontFamily: 'var(--font-body)', fontWeight: 'bold' }}>Latest reflections</div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+            {recentSessions.map((s, idx) => (
+              <div key={idx} className="reflectionText" style={{ fontSize: '14px', fontStyle: 'italic', lineHeight: '1.45' }}>
+                <strong>p. {s.page}</strong> ({formatDate(s.date, { month: 'short', day: 'numeric' })}): "{s.notes}"
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </article>
+  );
+}
+
+function Home() { 
+  const { stacks, archives, departures, queue, recent, allBooks, challengeGoal } = useLibrary();
+  const { onDesk, alsoReading } = deskBooks(allBooks);
+  const annals = allBooks.filter(b => b.finishedAt).sort((a,b) => dateValue(b.finishedAt) - dateValue(a.finishedAt)).slice(0, 8);
+  const homeAnnalsGrouped = annals.reduce((acc, b) => { const y = yearOf(b.finishedAt); acc[y] = acc[y] || []; acc[y].push(b); return acc; }, {});
+  const onLoan = stacks.filter(b => b.status === 'On Loan');
+  const recentDepartures = [...departures].sort((a,b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0)).slice(0, 3);
+
+  return (<Shell>
+  <section className="panel" style={{ display: 'flex', flexDirection: 'column', gap: '16px', padding: '24px 20px', width: '100%' }}>
+    <div style={{ textAlign: 'center', width: '100%' }}>
+      <div className="kicker" style={{ textAlign: 'center', margin: '0 0 4px 0' }}>On the Desk</div>
+    </div>
+    
+    {onDesk.length === 0 ? (
+      <div style={{ textAlign: 'center', color: 'var(--muted)', fontStyle: 'italic' }}>Nothing currently on the desk</div>
+    ) : onDesk.length === 1 ? (
+      <DeskBook key={onDesk[0].id} book={onDesk[0]} allBooks={allBooks} />
+    ) : (
+      <div className="deskPair">
+        {onDesk.map(b => <DeskBook key={b.id} book={b} allBooks={allBooks} paired />)}
       </div>
     )}
 
@@ -236,19 +236,6 @@ function Home() {
           <React.Fragment key={b.id}>{i > 0 && ', '}<Link to={`/book/${b.id}`} state={{ from: '/' }}>{b.title}</Link></React.Fragment>
         ))}
       </p>
-    )}
-
-    {currentlyReading && recentSessions.length > 0 && (
-      <div className="deskReflections" style={{ paddingTop: '12px', width: '100%', maxWidth: '800px', margin: '8px auto 0 auto', textAlign: 'left' }}>
-        <div className="reflectionTitle" style={{ fontSize: '12px', textTransform: 'uppercase', letterSpacing: '1.2px', marginBottom: '8px', fontFamily: 'var(--font-body)', fontWeight: 'bold' }}>Latest reflections</div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-          {recentSessions.map((s, idx) => (
-            <div key={idx} className="reflectionText" style={{ fontSize: '14px', fontStyle: 'italic', lineHeight: '1.45' }}>
-              <strong>p. {s.page}</strong> ({formatDate(s.date, { month: 'short', day: 'numeric' })}): "{s.notes}"
-            </div>
-          ))}
-        </div>
-      </div>
     )}
   </section>
   <section className="plaqueGrid">
@@ -2488,7 +2475,7 @@ export function FriendProfilePage() {
   const held = ['Owned', 'On Loan', 'Currently Reading', 'Borrowed'];
   const stacks = sortBooks(books.filter(b => b.type === 'Physical' && held.includes(b.status)), 'title');
   const archives = sortBooks(books.filter(b => (b.type === 'Ebook' || b.type === 'Audiobook') && held.includes(b.status)), 'title');
-  const currentlyReading = books.find(b => b.status === 'Currently Reading');
+  const friendDesk = deskBooks(books).onDesk;
   const annals = books.filter(b => b.finishedAt).sort((x, y) => dateValue(y.finishedAt) - dateValue(x.finishedAt));
   const commonplaceQuotes = books.flatMap(b => (Array.isArray(b.quotes) ? b.quotes : []).map(q => ({ ...q, bookTitle: b.title, bookAuthor: b.author })))
     .sort((x, y) => new Date(y.addedAt || 0) - new Date(x.addedAt || 0));
@@ -2511,15 +2498,19 @@ export function FriendProfilePage() {
   } else if (booksState === 'error') {
     tabBody = <div className="emptyState">This library could not be loaded. {friendName} may have changed what they share.</div>;
   } else if (current === 'desk') {
-    const cur = currentlyReading ? parseInt(currentlyReading.currentPage, 10) || 0 : 0;
-    const tot = currentlyReading ? parseInt(currentlyReading.totalPages, 10) || 0 : 0;
-    const pct = tot > 0 ? Math.min(100, Math.max(0, Math.round((cur / tot) * 100))) : null;
-    tabBody = !currentlyReading ? <div className="emptyState">Nothing on the desk right now.</div> : (
+    tabBody = friendDesk.length === 0 ? <div className="emptyState">Nothing on the desk right now.</div> : (
       <div className="detailList">
-        <FriendBookCard book={currentlyReading} onCopy={handleImportBook}>
-          {currentlyReading.series && <span className="tag-series">{currentlyReading.series}{currentlyReading.seriesNumber ? `, book ${currentlyReading.seriesNumber}` : ''}</span>}
-          {pct !== null ? <span>Page {cur} of {tot} ({pct}%)</span> : <span>Currently reading</span>}
-        </FriendBookCard>
+        {friendDesk.map(b => {
+          const cur = parseInt(b.currentPage, 10) || 0;
+          const tot = parseInt(b.totalPages, 10) || 0;
+          const pct = tot > 0 ? Math.min(100, Math.max(0, Math.round((cur / tot) * 100))) : null;
+          return (
+            <FriendBookCard key={b.id} book={b} onCopy={handleImportBook}>
+              {b.series && <span className="tag-series">{b.series}{b.seriesNumber ? `, book ${b.seriesNumber}` : ''}</span>}
+              {pct !== null ? <span>Page {cur} of {tot} ({pct}%)</span> : <span>Currently reading</span>}
+            </FriendBookCard>
+          );
+        })}
       </div>
     );
   } else if (current === 'stacks') {
