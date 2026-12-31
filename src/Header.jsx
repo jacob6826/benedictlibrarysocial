@@ -318,7 +318,7 @@ function SettingsMenu() {
   );
 }
 
-/* On phones the header is only the masthead, so appearance and account sit at the foot of the Desk. */
+/* Phones have no row under the masthead for a Settings button, so appearance and account sit at the foot of the Desk. */
 export function DeskSettings() {
   const narrow = useNarrow();
   const [isDark, toggleTheme] = useTheme();
@@ -337,7 +337,7 @@ export function DeskSettings() {
   );
 }
 
-/* On phones, Add a Book lives in the Library beside the page title. Wide screens keep it in the header. */
+/* On phones, Add a Book lives in the Library beside the page title. Wide screens keep it in the row under the masthead. */
 export function AddBookLink() {
   const narrow = useNarrow();
   if (!narrow) return null;
@@ -393,46 +393,16 @@ function BackButton({ here }) {
   );
 }
 
-function Header({ here, pendingCount, narrow }) {
-  const location = useLocation();
-  const signedIn = Boolean(auth.currentUser);
-  const isHome = location.pathname === '/' || !signedIn;
-  const showBack = here.kind === 'detail' || here.kind === 'form';
-
-  // Phones show the same masthead on every page: the rooms are in the bar at the bottom.
-  if (isHome || narrow) {
-    return (
-      <header className="siteHeader isHome">
-        <div className="titleRow">
-          <Crest />
-          <Link to="/" className="titleLink"><h1>Benedict Library</h1></Link>
-          <Crest />
-        </div>
-        <div className="studyKicker">Private Library</div>
-        {signedIn && !narrow && (
-          <div className="homeBar">
-            <RoomNav here={here} pendingCount={pendingCount} className="roomNav" />
-            <HeaderActions showAdd />
-          </div>
-        )}
-      </header>
-    );
-  }
-
+/* The masthead: title and crests, centred, the same on every page. */
+function Header() {
   return (
-    <header className="siteHeader isCompact">
-      <div className="compactBar">
-        <div className="compactBarStart">
-          {showBack && <BackButton here={here} />}
-          <Link to="/" className={`compactTitle${showBack ? ' besideBack' : ''}`} aria-label="Benedict Library, home">
-            <Crest />
-            <span>Benedict Library</span>
-            <Crest />
-          </Link>
-        </div>
-        <RoomNav here={here} pendingCount={pendingCount} className="roomNav" />
-        <HeaderActions showAdd={here.kind !== 'form'} />
+    <header className="siteHeader isHome">
+      <div className="titleRow">
+        <Crest />
+        <Link to="/" className="titleLink"><h1>Benedict Library</h1></Link>
+        <Crest />
       </div>
+      <div className="studyKicker">Private Library</div>
     </header>
   );
 }
@@ -442,13 +412,21 @@ export function Shell({ children }) {
   const pendingCount = usePendingRequests();
   const narrow = useNarrow();
   const signedIn = Boolean(auth.currentUser);
+  const isForm = here.kind === 'form';
   // A form is one focused task with its own Save bar, so the room bar steps aside there.
-  const showRoomBar = signedIn && here.kind !== 'form';
-  const showBackRow = signedIn && narrow && (here.kind === 'detail' || here.kind === 'form');
+  const showRoomBar = signedIn && !isForm;
+  const showBackRow = signedIn && (here.kind === 'detail' || isForm);
   return (
     <div className={`page${showRoomBar ? ' hasRoomBar' : ''}`}>
       <a href="#main" className="skipLink">Skip to content</a>
-      <Header here={here} pendingCount={pendingCount} narrow={narrow} />
+      <Header />
+      {/* Wide screens: rooms and actions in a row under the masthead. Phones use the bar at the bottom instead. */}
+      {signedIn && !narrow && (
+        <div className="homeBar">
+          <RoomNav here={here} pendingCount={pendingCount} className="roomNav" />
+          <HeaderActions showAdd={!isForm} />
+        </div>
+      )}
       {signedIn && <RoomTabs here={here} pendingCount={pendingCount} />}
       {showBackRow && <div className="backRow"><BackButton here={here} /></div>}
       <main id="main">{children}</main>

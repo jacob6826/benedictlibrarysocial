@@ -1486,8 +1486,7 @@ body.dark-mode a.backLink {
 .siteHeader.isHome {
   padding: 10px 0 16px;
 }
-.titleRow,
-.compactTitle {
+.titleRow {
   color: var(--blue);
 }
 .titleLink {
@@ -1500,48 +1499,6 @@ body.dark-mode a.backLink {
 }
 .studyKicker {
   font-size: 11px;
-}
-/* Inner pages: one compact, sticky bar instead of the full masthead */
-.siteHeader.isCompact {
-  position: sticky;
-  top: 0;
-  z-index: 60;
-  width: auto;
-  align-self: stretch;
-  margin: -18px calc(var(--page-pad) * -1) 14px;
-  padding: 8px var(--page-pad);
-  background: var(--bg);
-  border-bottom: 1px solid var(--line);
-}
-.compactBar {
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-}
-.compactBarStart {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-}
-.compactTitle {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-family: var(--font-display);
-  font-size: 30px;
-  font-weight: 700;
-  line-height: 1;
-  letter-spacing: -.01em;
-  color: var(--title);
-  white-space: nowrap;
-}
-.compactTitle .headerCrest {
-  width: 62px;
-  height: 27px;
-  color: var(--blue);
 }
 .headerBackLink {
   position: static;
@@ -1571,11 +1528,6 @@ body.dark-mode a.backLink {
 @media (max-width: 600px) {
   :root {
     --page-pad: 12px;
-  }
-  .siteHeader.isCompact {
-    margin-top: -10px;
-    padding-top: 6px;
-    padding-bottom: 6px;
   }
   .headerBackLink {
     font-size: 18px;
@@ -3227,15 +3179,6 @@ body:has(.formActionsBar) .toastStack {
 .siteHeader.isHome {
   padding-top: calc(10px + var(--safe-top));
 }
-.siteHeader.isCompact {
-  padding-top: calc(8px + var(--safe-top));
-}
-.compactBar {
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-}
-.compactTitle.besideBack .headerCrest {
-  display: none;
-}
 
 /* Room links, header version */
 .roomNav {
@@ -3284,17 +3227,33 @@ body:has(.formActionsBar) .toastStack {
   display: none;
 }
 
-/* Home masthead: rooms centred under the title, actions at the right edge */
+/* Under the masthead on every page: rooms centred, actions at the right edge.
+   It stays pinned while the masthead scrolls away. */
 .homeBar {
+  position: sticky;
+  top: 0;
+  z-index: 60;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
   gap: 12px;
   width: 100%;
-  margin-top: 14px;
+  margin: 0 0 12px;
   padding: 6px 0;
   border-top: 1px solid var(--line);
   border-bottom: 1px solid var(--line);
+  background: var(--bg);
+}
+/* Back sits where a room's tabs would be */
+.backRow {
+  display: flex;
+  max-width: 980px;
+  margin: 0 auto 8px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--line);
+}
+.backRow .headerBackLink {
+  margin-left: -6px;
 }
 .homeBar .roomNav {
   grid-column: 2;
@@ -3482,13 +3441,6 @@ body:has(.formActionsBar) .toastStack {
 
 /* Mid-width screens: the header row gets tight, so drop the ornaments first */
 @media (max-width: 1100px) {
-  .backDestination,
-  .compactTitle .headerCrest {
-    display: none !important;
-  }
-  .compactTitle {
-    font-size: 26px;
-  }
   .roomLink {
     padding-left: 11px;
     padding-right: 11px;
@@ -3499,9 +3451,6 @@ body:has(.formActionsBar) .toastStack {
   }
 }
 @media (max-width: 960px) {
-  .compactTitle.besideBack {
-    display: none;
-  }
   .addBookLabel {
     display: none;
   }
@@ -3517,22 +3466,16 @@ body:has(.formActionsBar) .toastStack {
   }
 }
 
-/* Phones and small tablets: rooms move to a bar along the bottom.
-   The header there is the masthead alone, the same on every page (Header.jsx switches at this width too). */
+/* Phones and small tablets: rooms move to a bar along the bottom, so the row under
+   the masthead goes away (Header.jsx switches at this width too). */
 @media (max-width: 820px) {
-  /* Back sits where a room's tabs would be */
   .backRow {
-    display: flex;
+    max-width: none;
     margin: 0 calc(var(--page-pad) * -1) 4px;
     padding: 0 var(--page-pad) 4px;
-    border-bottom: 1px solid var(--line);
   }
   .backRow .headerBackLink {
-    margin-left: -6px;
     font-size: 19px;
-  }
-  .backRow .backDestination {
-    display: inline !important;
   }
   /* Books pages: title and Add a Book on one line, the Physical / Digital / Everything switch beneath */
   .pageHeaderRow.hasSwitch {
