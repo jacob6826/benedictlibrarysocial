@@ -16,6 +16,13 @@ export const CloseIcon = () => <svg {...iconProps}><path d="M6 6l12 12M18 6L6 18
 export const BackIcon = () => <svg {...iconProps} width="18" height="18"><path d="M15 5l-7 7 7 7" /></svg>;
 export const ChevronUpIcon = () => <svg {...iconProps} width="18" height="18"><path d="M6 15l6-6 6 6" /></svg>;
 export const ChevronDownIcon = () => <svg {...iconProps} width="18" height="18"><path d="M6 9l6 6 6-6" /></svg>;
+export const PlusIcon = () => <svg {...iconProps}><path d="M12 5v14M5 12h14" /></svg>;
+export const SettingsIcon = () => <svg {...iconProps}><path d="M4 7h9M17 7h3M4 17h3M11 17h9" /><circle cx="15" cy="7" r="2" /><circle cx="9" cy="17" r="2" /></svg>;
+/* Room icons: an open book, book spines, a bookmark, two readers */
+export const DeskIcon = () => <svg {...iconProps} width="22" height="22"><path d="M12 7c-2-1.4-4.7-2-8-2v13c3.3 0 6 .6 8 2 2-1.4 4.7-2 8-2V5c-3.3 0-6 .6-8 2zM12 7v13" /></svg>;
+export const LibraryIcon = () => <svg {...iconProps} width="22" height="22"><path d="M5 4v16M9.5 4v16M14 7l4.5 13M3 20h18" /></svg>;
+export const ReadingIcon = () => <svg {...iconProps} width="22" height="22"><path d="M7 4h10v16l-5-4-5 4z" /></svg>;
+export const PeopleIcon = () => <svg {...iconProps} width="22" height="22"><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20v-1.5a4 4 0 0 1 4-4h5a4 4 0 0 1 4 4V20M16 4.7a3.5 3.5 0 0 1 0 6.6M21.5 20v-1.5a4 4 0 0 0-3-3.85" /></svg>;
 
 /* ---------- Book cover with a real fallback ---------- */
 

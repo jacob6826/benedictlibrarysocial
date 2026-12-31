@@ -21,11 +21,11 @@ import { auth, db } from './firebase'
 import { onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword } from 'firebase/auth'
 import { collection, onSnapshot, query, writeBatch, doc, updateDoc, setDoc, where, getDoc, deleteDoc, addDoc } from 'firebase/firestore'
 import BookForm from './BookForm'
-import { Header, Shell } from './Header'
+import { AddBookLink, BooksSwitch, DeskSettings, Shell } from './Header'
 import { formatDate, todayISO, toDate, yearOf, dateValue } from './dates'
 import { BookCover, Stars, UIHost, notify, confirmDialog, plural, pressable, ChevronUpIcon, ChevronDownIcon } from './ui'
 
-export { Header, formatDate }
+export { formatDate }
 
 const BookContext = React.createContext({ stacks:[], archives:[], departures:[], queue:[], recent:[], allBooks:[], challengeGoal: 20, challengeGoalLoading: true });
 export function useLibrary() { return React.useContext(BookContext); }
@@ -386,6 +386,7 @@ function Home() {
       ))}
     </div>
   </section>
+  <DeskSettings />
   <footer className="footerLinks" style={{ marginTop: '32px', padding: '16px 0', borderTop: '1px dashed var(--line)', width: '100%', textAlign: 'center', fontSize: '13px', color: 'var(--muted)', fontFamily: 'var(--font-body)' }}>
     © {new Date().getFullYear()} Benedict Library
   </footer>
@@ -482,7 +483,7 @@ function BookCard({ item }) {
  * `stats` are the tiles above the list: one with a `test` function is a filter button,
  * one without is a plain figure.
  */
-function InventoryPage({ title, subtitle, items, stats = [], noun = 'volume', emptyText }) {
+function InventoryPage({ title, subtitle, items, stats = [], noun = 'volume', emptyText, booksSwitch = false }) {
   const [view, setView] = useListState(title, { query: '', filter: 'all', sort: 'title' });
   const activeStat = stats.find(s => s.id === view.filter && s.test);
   const q = view.query.trim().toLowerCase();
@@ -497,7 +498,11 @@ function InventoryPage({ title, subtitle, items, stats = [], noun = 'volume', em
   return (
     <Shell>
       <div className="pageView">
-        <h2 className="pageTitle">{title}</h2>
+        <div className={`pageHeaderRow${booksSwitch ? ' hasSwitch' : ''}`}>
+          <h2 className="pageTitle">{title}</h2>
+          {booksSwitch && <AddBookLink />}
+          {booksSwitch && <BooksSwitch />}
+        </div>
         <p className="pageSubtitle">{subtitle}</p>
 
         {stats.length > 0 && (
@@ -546,7 +551,8 @@ function StacksPage() {
       title="The Stacks"
       subtitle="Physical holdings with locations, tags, and ownership details."
       items={stacks}
-      emptyText="No physical books yet. Add one from the menu."
+      booksSwitch
+      emptyText="No physical books yet. Use Add a Book to shelve the first one."
       stats={[
         { id: 'all', label: 'Physical Volumes' },
         { id: 'loan', label: 'On Loan', test: b => b.status === 'On Loan' },
@@ -563,7 +569,8 @@ function ArchivesPage() {
       title="The Archives"
       subtitle="Ebooks and audiobooks in the collection."
       items={archives}
-      emptyText="No ebooks or audiobooks yet. Add one from the menu."
+      booksSwitch
+      emptyText="No ebooks or audiobooks yet. Use Add a Book to file the first one."
       stats={[
         { id: 'all', label: 'Digital Volumes' },
         { id: 'audio', label: 'Audiobooks', test: b => b.type === 'Audiobook' },
@@ -863,9 +870,10 @@ function CatalogPage() {
   return (
     <Shell>
       <div className="pageView">
-        <div className="pageHeaderRow">
+        <div className="pageHeaderRow hasSwitch">
           <h2 className="pageTitle">The Catalog</h2>
-          <Link to="/add-book" className="btn btnPrimary">Add a Book</Link>
+          <AddBookLink />
+          <BooksSwitch />
         </div>
         <p className="pageSubtitle">Every book on record, including the wishlist and departures.</p>
         <div className="listToolbar">
@@ -1478,7 +1486,7 @@ function InsightsPage() {
                           {/* Audiobook Bar Group */}
                           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end', height: '100%' }}>
                             {data.Audiobook > 0 && <span style={{ fontSize: '13px', color: 'var(--muted)', marginBottom: '2px' }}>{data.Audiobook}</span>}
-                            <div style={{ width: '10px', height: `${(data.Audiobook / maxFormatCount) * 100}%`, background: 'var(--gold)', borderRadius: '2px 2px 0 0', minHeight: data.Audiobook > 0 ? '2px' : '0' }} title={`${data.Audiobook} audiobook finished`} />
+                            <div style={{ width: '10px', height: `${(data.Audiobook / maxFormatCount) * 100}%`, background: 'var(--chart-audio)', borderRadius: '2px 2px 0 0', minHeight: data.Audiobook > 0 ? '2px' : '0' }} title={`${data.Audiobook} audiobook finished`} />
                           </div>
                         </div>
                         <span style={{ fontSize: '13px', color: 'var(--muted)', marginTop: '8px', whiteSpace: 'nowrap' }}>{year}</span>
@@ -1497,7 +1505,7 @@ function InsightsPage() {
                     <span>Ebook</span>
                   </div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <div style={{ width: '12px', height: '12px', background: 'var(--gold)', borderRadius: '3px' }} />
+                    <div style={{ width: '12px', height: '12px', background: 'var(--chart-audio)', borderRadius: '3px' }} />
                     <span>Audiobook</span>
                   </div>
                 </div>
@@ -1642,7 +1650,7 @@ function WishlistPage() {
       <div className="pageView">
         <div className="pageHeaderRow">
           <h2 className="pageTitle">The Wishlist</h2>
-          <Link to="/add-book" className="btn btnPrimary">Add a Book</Link>
+          <AddBookLink />
         </div>
         <p className="pageSubtitle">Books you would like to acquire.</p>
         {wishlistBooks.length === 0 ? (

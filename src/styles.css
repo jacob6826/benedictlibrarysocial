@@ -24,6 +24,7 @@
   --on-blue: #ffffff;
   --focus: #2f3d5a;
   --chart-ebook: #6d7e9e;
+  --chart-audio: var(--gold);
   --tint-blue: #e8ebf2;
   --tint-blue-line: #c1c9dd;
   --tint-blue-ink: #4a5d85;
@@ -720,32 +721,6 @@ a {
 }
 
 /* Scriptorium Header and Theme Layout Enhancements */
-.menuToggleButton {
-  position: relative;
-  background: transparent;
-  border: 1px solid var(--line);
-  border-radius: 50%;
-  width: 36px;
-  height: 36px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  font-size: 14px;
-  color: var(--muted);
-  transition: all 0.2s ease;
-  box-shadow: 0 2px 6px rgba(0,0,0,0.05);
-  user-select: none;
-  outline: none;
-  z-index: 1001;
-  margin: 10px 0 2px 0;
-}
-.menuToggleButton:hover {
-  border-color: var(--gold);
-  box-shadow: 0 4px 10px rgba(0,0,0,0.1);
-  transform: translateY(-1px);
-}
-
 .titleRow {
   display: flex !important;
   align-items: center;
@@ -846,7 +821,7 @@ body.dark-mode {
   --bg: #141619;
   --ink: #e2e4e9;
   --muted: #8a92a3;
-  --blue: #8ea6d2; /* High-readability brand navy in dark mode */
+  --blue: #ded0bc; /* Parchment accent: the light mode plaque colour */
   --line: #2d3139;
   --cream: #1b1e22;
   background: linear-gradient(180deg, #101214 0%, #141619 100%) !important;
@@ -874,7 +849,7 @@ body.dark-mode .plaque p {
   color: #e2e4e9 !important;
 }
 body.dark-mode .plaque h3 {
-  color: #8ea6d2 !important;
+  color: #ded0bc !important;
 }
 body.dark-mode .bookCard {
   background: #181b1f !important;
@@ -883,7 +858,7 @@ body.dark-mode .bookCard {
 body.dark-mode .tags span {
   background: #1a1e24 !important;
   border-color: #2b3342 !important;
-  color: #8ea6d2 !important;
+  color: #ded0bc !important;
 }
 body.dark-mode .primaryBtn,
 body.dark-mode a.backLink {
@@ -892,11 +867,11 @@ body.dark-mode a.backLink {
 }
 body.dark-mode .primaryBtn:hover,
 body.dark-mode a.backLink:hover {
-  background: #6a82b3 !important;
-  box-shadow: 0 0 12px rgba(91, 115, 166, 0.3) !important;
+  background: #e9dcc8 !important;
+  box-shadow: 0 0 12px rgba(222, 208, 188, 0.3) !important;
 }
 body.dark-mode .backLink {
-  color: #8ea6d2 !important;
+  color: #ded0bc !important;
 }
 body.dark-mode input, 
 body.dark-mode textarea, 
@@ -909,20 +884,20 @@ body.dark-mode input:focus,
 body.dark-mode textarea:focus, 
 body.dark-mode select:focus {
   border-color: var(--blue) !important;
-  box-shadow: 0 0 0 3px rgba(91, 115, 166, 0.2) !important;
+  box-shadow: 0 0 0 3px rgba(222, 208, 188, 0.2) !important;
 }
 body.dark-mode .titleRow h1 {
-  color: #8ea6d2 !important;
-  background: linear-gradient(135deg, #b8ceff 0%, #5b73a2 50%, #b8ceff 100%) !important;
+  color: #ded0bc !important;
+  background: linear-gradient(135deg, #e9dcc8 0%, #c7b8a4 50%, #e9dcc8 100%) !important;
   -webkit-background-clip: text !important;
   -webkit-text-fill-color: transparent !important;
-  text-shadow: 0px 2px 10px rgba(91, 115, 166, 0.25) !important;
+  text-shadow: 0px 2px 10px rgba(222, 208, 188, 0.25) !important;
   padding-bottom: 8px !important;
   margin-bottom: -8px !important;
 }
 
 body.dark-mode .studyKicker {
-  color: #8ea6d2 !important;
+  color: #ded0bc !important;
 }
 
 body.dark-mode .footerLinks {
@@ -934,15 +909,15 @@ body.dark-mode .footerLinks a {
 }
 
 body.dark-mode .footerLinks a:hover {
-  color: #8ea6d2 !important;
+  color: #ded0bc !important;
 }
 
 body.dark-mode .count {
-  color: #8ea6d2 !important;
+  color: #ded0bc !important;
 }
 
 body.dark-mode .kicker {
-  color: #8ea6d2 !important;
+  color: #ded0bc !important;
 }
 
 body.dark-mode .hero h2 {
@@ -966,14 +941,14 @@ body.dark-mode .progressBarBg {
   border-color: #2d3139 !important;
 }
 body.dark-mode .progressBarFill {
-  background: linear-gradient(90deg, #5b73a2, #8ea6d2) !important;
+  background: linear-gradient(90deg, #c7b8a4, #ded0bc) !important;
 }
 
 body.dark-mode .deskReflections {
   border-top-color: #2d3139 !important;
 }
 body.dark-mode .reflectionTitle {
-  color: #8ea6d2 !important;
+  color: #ded0bc !important;
 }
 body.dark-mode .reflectionText {
   color: #a69586 !important;
@@ -1004,6 +979,8 @@ body {
     padding: 10px 12px 20px !important;
     max-width: 100% !important;
     overflow-x: hidden !important;
+    /* clip keeps the header sticky on phones; hidden above is the fallback for older browsers */
+    overflow-x: clip !important;
   }
   
   /* Prevent the horizontal book cover rows from blowing out the page width */
@@ -1300,22 +1277,23 @@ body {
    ========================================================================== */
 
 body.dark-mode {
-  --title: #a9bde3;
+  --title: #e9dcc8;
   --surface: #1b1e23;
   --surface-raised: #20242a;
   --chip: #1a1e24;
   --chip-line: #2b3342;
-  --chip-ink: #8ea6d2;
+  --chip-ink: #ded0bc;
   --line-strong: #3b4456;
   --gold-ink: #c9b48f;
   --danger-ink: #e59c9c;
   --success-ink: #86c58e;
   --on-blue: #10141b;
-  --focus: #b8ceff;
+  --focus: #f3eadc;
   --chart-ebook: #7f93b8;
-  --tint-blue: #1f2633;
-  --tint-blue-line: #36425a;
-  --tint-blue-ink: #a9bde3;
+  --chart-audio: #93ad96;
+  --tint-blue: #262420;
+  --tint-blue-line: #4a443a;
+  --tint-blue-ink: #e9dcc8;
   --shadow-card: 0 8px 20px rgba(0, 0, 0, .4);
 }
 
@@ -1510,8 +1488,7 @@ body.dark-mode a.backLink {
 .siteHeader.isHome {
   padding: 10px 0 16px;
 }
-.titleRow,
-.compactTitle {
+.titleRow {
   color: var(--blue);
 }
 .titleLink {
@@ -1524,78 +1501,6 @@ body.dark-mode a.backLink {
 }
 .studyKicker {
   font-size: 11px;
-}
-.headerControlsRow {
-  display: flex;
-  justify-content: center;
-  margin: 10px 0 8px;
-}
-.menuToggleButton {
-  width: 44px;
-  min-width: 44px;
-  height: 44px;
-  margin: 0;
-  z-index: auto;
-  outline: revert;
-  background: var(--surface);
-  color: var(--blue);
-}
-.menuToggleButton:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
-}
-.menuDot {
-  position: absolute;
-  top: 6px;
-  right: 6px;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: var(--danger);
-  border: 2px solid var(--bg);
-}
-
-/* Inner pages: one compact, sticky bar instead of the full masthead */
-.siteHeader.isCompact {
-  position: sticky;
-  top: 0;
-  z-index: 60;
-  width: auto;
-  align-self: stretch;
-  margin: -18px calc(var(--page-pad) * -1) 14px;
-  padding: 8px var(--page-pad);
-  background: var(--bg);
-  border-bottom: 1px solid var(--line);
-}
-.compactBar {
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-}
-.compactBarStart {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-}
-.compactTitle {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-family: var(--font-display);
-  font-size: 30px;
-  font-weight: 700;
-  line-height: 1;
-  letter-spacing: -.01em;
-  color: var(--title);
-  white-space: nowrap;
-}
-.compactTitle .headerCrest {
-  width: 62px;
-  height: 27px;
-  color: var(--blue);
 }
 .headerBackLink {
   position: static;
@@ -1622,25 +1527,9 @@ body.dark-mode a.backLink {
   opacity: 1;
   background: var(--chip);
 }
-@media (max-width: 760px) {
-  .backDestination {
-    display: none;
-  }
-  .compactTitle {
-    font-size: 24px;
-  }
-  .compactTitle .headerCrest {
-    display: none !important;
-  }
-}
 @media (max-width: 600px) {
   :root {
     --page-pad: 12px;
-  }
-  .siteHeader.isCompact {
-    margin-top: -10px;
-    padding-top: 6px;
-    padding-bottom: 6px;
   }
   .headerBackLink {
     font-size: 18px;
@@ -1650,92 +1539,6 @@ body.dark-mode a.backLink {
   }
 }
 
-/* ==========================================================================
-   Menu drawer
-   ========================================================================== */
-
-.navScrim {
-  position: fixed;
-  inset: 0;
-  z-index: 1000;
-  display: flex;
-  background: rgba(20, 16, 12, .5);
-  animation: fadeIn .2s ease-out;
-}
-.navDrawer {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  width: min(320px, 88vw);
-  height: 100%;
-  padding: 14px 16px 16px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  background: var(--bg);
-  border-right: 1px solid var(--line);
-  box-shadow: 10px 0 30px rgba(0, 0, 0, .12);
-  text-align: left;
-  animation: slideIn .25s cubic-bezier(.16, 1, .3, 1);
-}
-.navDrawerTop {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 0 0 10px 8px;
-  margin-bottom: 8px;
-  border-bottom: 1px dashed var(--line);
-}
-.navDrawerTitle {
-  font-family: var(--font-display);
-  font-size: 26px;
-  font-weight: 700;
-  color: var(--title);
-}
-.navDrawer ul {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-.navLink {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  min-height: 40px;
-  padding: 6px 10px;
-  border-radius: 8px;
-  font-family: var(--font-display);
-  font-size: 20px;
-  font-weight: 500;
-  line-height: 1.15;
-  color: var(--ink);
-}
-.navLink:hover {
-  background: var(--chip);
-}
-.navLink.active {
-  background: var(--chip);
-  color: var(--title);
-  font-weight: 700;
-  box-shadow: inset 0 0 0 1px var(--chip-line);
-}
-.navAdd {
-  margin: 8px 0 6px;
-  align-self: stretch;
-}
-.navGroup {
-  margin-top: 10px;
-}
-.navGroupLabel {
-  padding: 6px 10px 4px;
-  font-family: var(--font-body);
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: .12em;
-  text-transform: uppercase;
-  color: var(--muted);
-}
 .navBadge {
   min-width: 22px;
   padding: 3px 7px;
@@ -1747,35 +1550,6 @@ body.dark-mode a.backLink {
   font-weight: 700;
   line-height: 1.2;
   text-align: center;
-}
-.navFooter {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  margin-top: auto;
-  padding-top: 12px;
-  border-top: 1px solid var(--line);
-}
-.navGroup:last-of-type {
-  margin-bottom: 16px;
-}
-.navFooterButton {
-  display: flex;
-  align-items: center;
-  width: 100%;
-  padding: 6px 10px;
-  border: none;
-  border-radius: 8px;
-  background: none;
-  font-family: var(--font-body);
-  font-size: 14px;
-  color: var(--muted);
-  text-align: left;
-  cursor: pointer;
-}
-.navFooterButton:hover {
-  background: var(--chip);
-  color: var(--ink);
 }
 
 /* ==========================================================================
@@ -3382,16 +3156,6 @@ body:has(.formActionsBar) .toastStack {
 
 /* Phone: keep the Back label readable and give queue titles room */
 @media (max-width: 600px) {
-  .compactBar {
-    grid-template-columns: auto minmax(0, 1fr);
-  }
-  .compactBarEnd {
-    display: none;
-  }
-  .compactTitle {
-    justify-self: end;
-    font-size: 22px;
-  }
   .queueBook {
     flex: 1 1 calc(100% - 64px);
   }
@@ -3402,4 +3166,467 @@ body:has(.formActionsBar) .toastStack {
 .resultCount .linkButton {
   margin: -8px 0;
   padding: 8px 2px;
+}
+
+/* ==========================================================================
+   Four rooms: Desk, Library, Reading, People
+   A row in the header on wide screens, a bar along the bottom on phones.
+   ========================================================================== */
+
+:root {
+  --room-bar: 58px;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+.siteHeader.isHome {
+  padding-top: calc(10px + var(--safe-top));
+}
+
+/* Room links, header version */
+.roomNav {
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  gap: 4px;
+}
+.roomLink {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--tap);
+  padding: 4px 14px;
+  border-radius: 8px;
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.1;
+  color: var(--muted);
+  white-space: nowrap;
+  transition: color .18s ease, background-color .18s ease;
+}
+.roomLink:hover {
+  color: var(--ink);
+  background: var(--chip);
+}
+.roomLink.active {
+  color: var(--title);
+}
+.roomNav .roomLink.active::after {
+  content: '';
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: 2px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--blue);
+}
+.roomNav .roomIcon {
+  display: none;
+}
+.roomBar {
+  display: none;
+}
+
+/* Under the masthead on every page: rooms centred, actions at the right edge.
+   It stays pinned while the masthead scrolls away. */
+.homeBar {
+  position: sticky;
+  top: 0;
+  z-index: 60;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  margin: 0 0 12px;
+  padding: 6px 0;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  background: var(--bg);
+}
+/* Back sits where a room's tabs would be */
+.backRow {
+  display: flex;
+  max-width: 980px;
+  margin: 0 auto 8px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--line);
+}
+.backRow .headerBackLink {
+  margin-left: -6px;
+}
+.homeBar .roomNav {
+  grid-column: 2;
+}
+.headerActions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  grid-column: 3;
+  justify-self: end;
+}
+.addBookButton svg {
+  width: 16px;
+  height: 16px;
+  margin-left: -4px;
+}
+.headerIconButton {
+  color: var(--blue);
+  border-color: var(--line);
+  background: var(--surface);
+}
+.headerIconButton:hover,
+.headerIconButton[aria-expanded="true"] {
+  border-color: var(--gold);
+  color: var(--blue);
+}
+
+/* Settings */
+.settingsMenu {
+  position: relative;
+}
+.settingsPanel {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 80;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: max-content;
+  min-width: 220px;
+  max-width: min(300px, calc(100vw - 24px));
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-raised);
+  box-shadow: 0 14px 30px rgba(20, 16, 12, .16);
+  text-align: left;
+  animation: settingsIn .18s cubic-bezier(.16, 1, .3, 1);
+}
+@keyframes settingsIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.settingsAccount {
+  margin-bottom: 4px;
+  padding: 8px 10px 10px;
+  border-bottom: 1px dashed var(--line);
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.settingsAccount strong {
+  display: block;
+  color: var(--ink);
+  font-weight: 600;
+}
+.settingsItem {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: var(--tap);
+  padding: 6px 10px;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  font-family: var(--font-body);
+  font-size: 14px;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+.settingsItem:hover {
+  background: var(--chip);
+}
+
+/* Tabs inside a room */
+.roomTabs {
+  display: flex;
+  gap: 26px;
+  /* Same column as the page beneath, so the tabs line up with its title */
+  max-width: 980px;
+  margin: 0 auto 8px;
+  border-bottom: 1px solid var(--line);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.roomTabs::-webkit-scrollbar {
+  display: none;
+}
+.roomTabs[data-fade="end"] {
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent);
+}
+.roomTabs[data-fade="start"] {
+  -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 36px), transparent);
+  mask-image: linear-gradient(to left, #000 calc(100% - 36px), transparent);
+}
+.roomTabs[data-fade="startend"] {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 36px, #000 calc(100% - 36px), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 36px, #000 calc(100% - 36px), transparent);
+}
+.roomTab {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--tap);
+  padding: 6px 1px 8px;
+  border-bottom: 2px solid transparent;
+  font-family: var(--font-display);
+  font-size: 21px;
+  font-weight: 600;
+  line-height: 1.1;
+  color: var(--muted);
+  white-space: nowrap;
+  transition: color .18s ease, border-color .18s ease;
+}
+.roomTab:hover {
+  color: var(--ink);
+  border-bottom-color: var(--line-strong);
+}
+.roomTab.active {
+  color: var(--title);
+  border-bottom-color: var(--blue);
+}
+
+/* Physical / Digital / Everything */
+.segmented {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--surface-raised);
+}
+.segmented a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: calc(var(--tap) - 6px);
+  padding: 4px 14px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+  white-space: nowrap;
+  transition: background-color .18s ease, color .18s ease;
+}
+.segmented a:hover {
+  background: var(--chip);
+}
+.segmented a.active {
+  background: var(--blue);
+  color: var(--on-blue);
+}
+
+.roomLink:focus-visible,
+.roomTab:focus-visible,
+.segmented a:focus-visible,
+.settingsItem:focus-visible,
+.headerIconButton:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* Mid-width screens: the header row gets tight, so drop the ornaments first */
+@media (max-width: 1100px) {
+  .roomLink {
+    padding-left: 11px;
+    padding-right: 11px;
+  }
+  .roomNav .roomLink.active::after {
+    left: 11px;
+    right: 11px;
+  }
+}
+@media (max-width: 960px) {
+  .addBookLabel {
+    display: none;
+  }
+  .addBookButton {
+    width: var(--tap);
+    min-width: var(--tap);
+    padding: 0;
+  }
+  .addBookButton svg {
+    width: 20px;
+    height: 20px;
+    margin: 0;
+  }
+}
+
+/* Phones and small tablets: rooms move to a bar along the bottom, so the row under
+   the masthead goes away (Header.jsx switches at this width too). */
+@media (max-width: 820px) {
+  .backRow {
+    max-width: none;
+    margin: 0 calc(var(--page-pad) * -1) 4px;
+    padding: 0 var(--page-pad) 4px;
+  }
+  .backRow .headerBackLink {
+    font-size: 19px;
+  }
+  /* Books pages: title and Add a Book on one line, the Physical / Digital / Everything switch beneath */
+  .pageHeaderRow.hasSwitch {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .pageHeaderRow.hasSwitch .segmented {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+  .pageHeaderRow.hasSwitch + .pageSubtitle {
+    margin-top: 10px;
+  }
+  .addBookInline {
+    flex: 0 0 auto;
+    gap: 6px;
+    white-space: nowrap;
+  }
+  .addBookInline svg {
+    width: 16px;
+    height: 16px;
+    margin-left: -4px;
+  }
+  /* Appearance and account, at the foot of the Desk */
+  .deskSettings {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    margin-top: 28px;
+    padding-top: 18px;
+    border-top: 1px dashed var(--line);
+    text-align: center;
+  }
+  .deskSettings + .footerLinks {
+    margin-top: 18px !important;
+  }
+  .deskSettingsWho {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.4;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+  }
+  .deskSettingsWho strong {
+    color: var(--ink);
+    font-weight: 600;
+  }
+  .deskSettingsActions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+  }
+  .page.hasRoomBar {
+    padding-bottom: calc(var(--room-bar) + 26px + var(--safe-bottom)) !important;
+  }
+  .roomBar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 70;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    padding: 4px max(6px, env(safe-area-inset-left, 0px)) calc(4px + var(--safe-bottom)) max(6px, env(safe-area-inset-right, 0px));
+    background: var(--bg);
+    border-top: 1px solid var(--line);
+  }
+  .roomBar .roomLink {
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    min-height: calc(var(--room-bar) - 8px);
+    padding: 3px 2px;
+    font-family: var(--font-body);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: .01em;
+  }
+  .roomBar .roomLink:hover {
+    background: none;
+  }
+  .roomBar .roomIcon {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 56px;
+    height: 28px;
+    border-radius: 999px;
+    transition: background-color .2s ease, box-shadow .2s ease;
+  }
+  .roomBar .roomLink.active .roomIcon {
+    background: var(--chip);
+    box-shadow: inset 0 0 0 1px var(--chip-line);
+  }
+  .roomBar .roomCount {
+    display: none;
+  }
+  .roomDot {
+    position: absolute;
+    top: 2px;
+    right: 12px;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--danger);
+    box-shadow: 0 0 0 2px var(--bg);
+  }
+  .roomTabs {
+    gap: 20px;
+    max-width: none;
+    margin: 0 calc(var(--page-pad) * -1) 4px;
+    padding: 0 var(--page-pad);
+    scroll-padding: 0 var(--page-pad);
+  }
+  .roomTab {
+    font-size: 20px;
+  }
+  .segmented a {
+    min-height: 38px;
+  }
+  body:has(.roomBar) .toastStack {
+    bottom: calc(var(--room-bar) + 12px + var(--safe-bottom));
+  }
+}
+@media (max-width: 380px) {
+  /* The masthead title was a few pixels too wide here, which clipped its last letter */
+  .titleRow h1,
+  body.dark-mode .titleRow h1 {
+    font-size: 29px !important;
+  }
+  .roomTabs {
+    gap: 16px;
+  }
+  .roomTab {
+    font-size: 19px;
+  }
+}
+/* The narrowest phones: shrink the title and crests together so they never overlap */
+@media (max-width: 340px) {
+  .titleRow h1,
+  body.dark-mode .titleRow h1 {
+    font-size: 26px !important;
+  }
+  .titleRow .headerCrest {
+    width: 50px !important;
+    height: 22px !important;
+  }
 }
